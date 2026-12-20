@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.commandcode/
+results/
+web_runs/
+*.pdf
