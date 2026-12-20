@@ -1,2 +1,2 @@
 # rdq-lab
-Receiver-driven ARQ (RDQ) reliable file transfer simulator in Python and ns-3, with fault-injection scenarios and an interactive web lab UI.
+RDQ Lab is a Python and ns-3 testbed for receiver-driven ARQ reliable file transfer over a single UDP flow. The receiver requests numbered chunks with SNACKs, tracks outstanding requests in an Expected Arrival Queue (EAQ), and recovers from loss through gap detection and a retransmission timer. The project implements six fault-injection scenarios and includes a standalone browser interface for running simulations, verifying byte-for-byte delivery, and inspecting event traces.
