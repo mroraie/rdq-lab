@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RDQ lab — شبیه‌ساز انتقال فایل</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <rect x="3" y="10" width="13" height="28" rx="2"></rect>
+          <rect x="32" y="10" width="13" height="28" rx="2"></rect>
+          <path d="M18 21h12"></path>
+          <path d="M27 18l3 3-3 3"></path>
+          <path d="M30 28H18"></path>
+          <path d="M21 25l-3 3 3 3"></path>
+        </svg>
+        <div>
+          <h1><span class="brand-name">RDQ</span><span class="brand-tail">lab</span></h1>
+          <p>انتقال فایل مطمئن روی یک لینک UDP</p>
+        </div>
+      </div>
+      <div class="connection" id="connection" role="status" aria-live="polite">
+        <span class="connection-dot" aria-hidden="true"></span>
+        <span id="connection-text">در حال اتصال به سرور…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="board" aria-labelledby="board-title">
+      <div class="board-copy">
+        <h2 id="board-title">درخواست از گیرنده، تحویل به ترتیب</h2>
+        <p>گیرنده هر تکه را با SNACK می‌خواهد و فرستنده فقط همان تکه را برمی‌گرداند. پنجره‌ی درخواست‌ها، تشخیص شکاف و تایمر، گم‌شدن را جبران می‌کنند.</p>
+      </div>
+      <div class="topology" id="topology" role="group" aria-label="دو نود فرستنده و گیرنده روی لینک نقطه‌به‌نقطه با نرخ 5 مگابیت بر ثانیه و تأخیر 2 میلی‌ثانیه">
+        <article class="station station-sender">
+          <span class="station-role">فرستنده</span>
+          <strong class="station-name">Sender</strong>
+          <code class="station-addr" id="sender-addr">10.1.1.1:9000</code>
+          <span class="station-note">پاسخ DATA روی درخواست</span>
+        </article>
+        <div class="link">
+          <div class="link-specs">
+            <span id="link-rate">5 Mbps</span>
+            <span id="link-delay">2 ms</span>
+          </div>
+          <div class="link-track" aria-hidden="true">
+            <span class="link-packet link-packet-snack"></span>
+            <span class="link-packet link-packet-data"></span>
+          </div>
+          <div class="link-caption">SNACK و DATA روی یک جریان UDP</div>
+        </div>
+        <article class="station station-receiver">
+          <span class="station-role">گیرنده</span>
+          <strong class="station-name">Receiver</strong>
+          <code class="station-addr" id="receiver-addr">10.1.1.2:9001</code>
+          <span class="station-note">EAQ، بافر و تحویل مرتب</span>
+        </article>
+      </div>
+    </section>
+
+    <div class="deck">
+      <section class="panel scene-panel" aria-labelledby="scene-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="scene-title">سناریوی خطا</h2>
+            <p>هر سناریو یک نوع گم‌شدن یا تکرار را روی همان منطق RDQ اعمال می‌کند.</p>
+          </div>
+        </div>
+        <fieldset class="scene-list" id="scene-list">
+          <legend class="sr-only">انتخاب سناریو</legend>
+        </fieldset>
+      </section>
+
+      <section class="panel run-panel" aria-labelledby="run-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="run-title">اجرای شبیه‌سازی</h2>
+            <p>اجرا روی سرور لینوکس از طریق <code>simulate.py</code> انجام می‌شود.</p>
+          </div>
+        </div>
+
+        <div class="file-field" id="file-field">
+          <label class="field-label" for="file-input">فایل ورودی اختیاری</label>
+          <input class="file-input" id="file-input" type="file">
+          <p class="field-hint" id="file-hint">بدون فایل، نمونه‌ی داخلی <code>simulate.py</code> ساخته می‌شود. فایل را می‌توانی اینجا هم رها کنی. <span id="file-limit"></span></p>
+          <div class="file-chosen" id="file-chosen" hidden>
+            <span class="file-chosen-name" id="file-chosen-name"></span>
+            <span class="file-chosen-size" id="file-chosen-size"></span>
+            <button class="text-button" id="file-clear" type="button">حذف فایل</button>
+          </div>
+        </div>
+
+        <button class="run-button" id="run-button" type="button" disabled>اجرای شبیه‌سازی</button>
+
+        <div class="run-progress" id="run-progress" data-status="idle" aria-live="polite">
+          <div class="progress-copy">
+            <span class="status-readout">
+              <span class="status-pip" aria-hidden="true"></span>
+              <span id="status-text">آماده</span>
+            </span>
+            <span class="progress-count" id="progress-count">0 / 0</span>
+          </div>
+          <div class="progress-track" id="progress-track" role="progressbar" aria-label="پیشرفت سناریوها" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <dl class="spec-grid" id="spec-grid"></dl>
+      </section>
+    </div>
+
+    <section class="panel console-panel" id="console-panel" aria-labelledby="console-title" hidden>
+      <div class="panel-head">
+        <div>
+          <h2 id="console-title">خروجی زنده</h2>
+          <p>خط‌های چاپ‌شده توسط <code>simulate.py</code></p>
+        </div>
+        <span class="console-state" id="console-state">در انتظار</span>
+      </div>
+      <pre class="console" id="console" tabindex="0" aria-label="خروجی اجرای شبیه‌سازی"></pre>
+    </section>
+
+    <section class="results" id="results" aria-labelledby="results-title" hidden>
+      <div class="results-head">
+        <div>
+          <h2 id="results-title">خوانش نتایج</h2>
+          <p id="results-subtitle">نتایج مستقیم از <code>summary.json</code> خوانده می‌شوند.</p>
+        </div>
+        <div class="result-actions" id="result-actions"></div>
+      </div>
+
+      <div class="readout" id="readout" role="list"></div>
+
+      <section class="panel table-panel" aria-labelledby="table-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="table-title">به تفکیک سناریو</h2>
+            <p>زمان شبیه‌سازی، شمارش retryها و فایل‌های خروجی هر اجرا.</p>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="result-table">
+            <thead>
+              <tr>
+                <th scope="col">سناریو</th>
+                <th scope="col">زمان (ms)</th>
+                <th scope="col">retry ترتیب</th>
+                <th scope="col">retry تایم‌اوت</th>
+                <th scope="col">مجموع retry</th>
+                <th scope="col">duplicate نادیده‌گرفته‌شده</th>
+                <th scope="col">drop دستگاه</th>
+                <th scope="col">تطابق</th>
+                <th scope="col">فایل‌ها</th>
+              </tr>
+            </thead>
+            <tbody id="result-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel trace-panel" id="trace-panel" aria-labelledby="trace-title">
+        <div class="trace-head">
+          <div>
+            <h2 id="trace-title">رد رویدادها</h2>
+            <p>ترتیب زمانی SNACK، DATA، تایم‌اوت و retry در فایل <code>.trace</code> ثبت می‌شود.</p>
+          </div>
+          <label class="trace-picker" for="trace-select">
+            <span>سناریو</span>
+            <select id="trace-select"></select>
+          </label>
+        </div>
+        <div class="trace-legend" aria-hidden="true">
+          <span class="legend-item legend-snack">SNACK</span>
+          <span class="legend-item legend-data">DATA</span>
+          <span class="legend-item legend-retry">retry</span>
+          <span class="legend-item legend-drop">drop</span>
+          <span class="legend-item legend-deliver">deliver</span>
+        </div>
+        <div class="trace-meta" id="trace-meta"></div>
+        <div class="trace-view" id="trace-view" tabindex="0" aria-label="رد رویدادهای سناریوی انتخاب‌شده"></div>
+      </section>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="alert" hidden></div>
+</body>
+</html>

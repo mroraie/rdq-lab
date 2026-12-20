@@ -1,0 +1,735 @@
+(() => {
+  "use strict";
+
+  const CASE_COPY = {
+    all: {
+      title: "همه‌ی سناریوها",
+      description: "هر شش سناریو را پشت سر هم اجرا می‌کند و نتیجه‌ی هر کدام را جدا برمی‌گرداند.",
+    },
+    "no-loss": {
+      title: "بدون خطا",
+      description: "همه‌ی تکه‌ها در تلاش اول می‌رسند؛ هیچ retry لازم نمی‌شود.",
+    },
+    "data-loss": {
+      title: "گم‌شدن داده",
+      description: "اولین DATA تکه‌ی ۰ حذف می‌شود. سه پاسخ بعدی شکاف EAQ را آشکار و یک retry ترتیبی می‌سازند.",
+    },
+    "retransmission-loss": {
+      title: "گم‌شدن ارسال دوباره",
+      description: "دو پاسخ DATA اول تکه‌ی ۰ حذف می‌شوند. تکه پس از retry اول به انتهای EAQ می‌رود و پاسخ بعدی دوباره آن را علامت می‌زند.",
+    },
+    "request-loss": {
+      title: "گم‌شدن درخواست",
+      description: "اولین SNACK تکه‌ی ۰ حذف می‌شود. فرستنده آن را نمی‌بیند و گیرنده همان الگوی نبود پاسخ را تشخیص می‌دهد.",
+    },
+    "tail-loss": {
+      title: "گم‌شدن انتهای صف",
+      description: "اولین DATA آخرین تکه حذف می‌شود. پاسخی بعد از آن نیست که شکاف را نشان دهد، پس تایمر سر صف تکه را دوباره می‌خواهد.",
+    },
+    "duplicate-data": {
+      title: "داده‌ی تکراری",
+      description: "یک نسخه‌ی اضافه از DATA تکه‌ی ۱ ارسال می‌شود؛ گیرنده آن را پیش از تحویل نادیده می‌گیرد.",
+    },
+  };
+
+  const app = {
+    config: null,
+    selectedFile: null,
+    activeRunId: null,
+    runId: null,
+    runCase: null,
+    running: false,
+    pollTimer: null,
+    pollFailures: 0,
+    traceRequest: 0,
+    toastTimer: null,
+  };
+
+  const ui = {
+    connection: document.getElementById("connection"),
+    connectionText: document.getElementById("connection-text"),
+    topology: document.getElementById("topology"),
+    linkRate: document.getElementById("link-rate"),
+    linkDelay: document.getElementById("link-delay"),
+    senderAddr: document.getElementById("sender-addr"),
+    receiverAddr: document.getElementById("receiver-addr"),
+    sceneList: document.getElementById("scene-list"),
+    fileField: document.getElementById("file-field"),
+    fileInput: document.getElementById("file-input"),
+    fileLimit: document.getElementById("file-limit"),
+    fileChosen: document.getElementById("file-chosen"),
+    fileChosenName: document.getElementById("file-chosen-name"),
+    fileChosenSize: document.getElementById("file-chosen-size"),
+    fileClear: document.getElementById("file-clear"),
+    runButton: document.getElementById("run-button"),
+    runProgress: document.getElementById("run-progress"),
+    statusText: document.getElementById("status-text"),
+    progressCount: document.getElementById("progress-count"),
+    progressTrack: document.getElementById("progress-track"),
+    progressFill: document.getElementById("progress-fill"),
+    specGrid: document.getElementById("spec-grid"),
+    consolePanel: document.getElementById("console-panel"),
+    consoleState: document.getElementById("console-state"),
+    console: document.getElementById("console"),
+    results: document.getElementById("results"),
+    resultsSubtitle: document.getElementById("results-subtitle"),
+    resultActions: document.getElementById("result-actions"),
+    readout: document.getElementById("readout"),
+    resultBody: document.getElementById("result-body"),
+    tracePanel: document.getElementById("trace-panel"),
+    traceSelect: document.getElementById("trace-select"),
+    traceMeta: document.getElementById("trace-meta"),
+    traceView: document.getElementById("trace-view"),
+    toast: document.getElementById("toast"),
+  };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function caseCopy(name) {
+    return CASE_COPY[name] || {
+      title: name,
+      description: "سناریوی خطا از simulate.py.",
+    };
+  }
+
+  function formatNumber(value) {
+    return Number(value || 0).toLocaleString("en-US");
+  }
+
+  function formatMs(value) {
+    const number = Number(value) || 0;
+    const digits = number >= 100 ? 1 : number >= 10 ? 2 : 3;
+    return number.toLocaleString("en-US", {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+  }
+
+  function formatBytes(bytes) {
+    const value = Number(bytes) || 0;
+    if (value < 1024) return `${value} B`;
+    if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+    return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function fileUrl(runId, name) {
+    return `/api/runs/${encodeURIComponent(runId)}/files/${encodeURIComponent(name)}`;
+  }
+
+  async function api(path, options = {}) {
+    const response = await fetch(path, { cache: "no-store", ...options });
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (error) {
+      data = null;
+    }
+    if (!response.ok) {
+      throw new Error(
+        data && data.error ? data.error : `خطای سرور (${response.status})`
+      );
+    }
+    return data;
+  }
+
+  function setConnection(mode, text) {
+    ui.connection.classList.toggle("is-ready", mode === "ready");
+    ui.connection.classList.toggle("is-error", mode === "error");
+    ui.connectionText.textContent = text;
+  }
+
+  function showToast(message) {
+    ui.toast.textContent = message;
+    ui.toast.hidden = false;
+    if (app.toastTimer) clearTimeout(app.toastTimer);
+    app.toastTimer = setTimeout(() => {
+      ui.toast.hidden = true;
+    }, 4500);
+  }
+
+  function setRunStatus(status, text) {
+    ui.runProgress.dataset.status = status;
+    ui.statusText.textContent = text;
+  }
+
+  function setProgress(completed, total, percent) {
+    const safeTotal = Math.max(0, Number(total) || 0);
+    const safeCompleted = Math.max(0, Number(completed) || 0);
+    const safePercent = Math.max(0, Math.min(100, Math.round(percent)));
+    ui.progressFill.style.width = `${safePercent}%`;
+    ui.progressCount.textContent = `${safeCompleted} / ${safeTotal}`;
+    ui.progressTrack.setAttribute("aria-valuenow", String(safePercent));
+    ui.progressTrack.setAttribute(
+      "aria-valuetext",
+      `${safeCompleted} از ${safeTotal} سناریو`
+    );
+  }
+
+  function setConsolePanel(state, label) {
+    ui.consolePanel.hidden = false;
+    ui.consolePanel.classList.toggle("is-running", state === "running");
+    ui.consolePanel.classList.toggle("is-succeeded", state === "succeeded");
+    ui.consolePanel.classList.toggle("is-failed", state === "failed");
+    ui.consoleState.textContent = label;
+  }
+
+  function updateRunButton(running) {
+    app.running = running;
+    ui.runButton.disabled = running || !app.config;
+    ui.runButton.textContent = running
+      ? "شبیه‌سازی در حال اجراست…"
+      : "اجرای شبیه‌سازی";
+  }
+
+  function applyConfig(config) {
+    ui.linkRate.textContent = config.link.data_rate;
+    ui.linkDelay.textContent = config.link.delay;
+    ui.senderAddr.textContent = config.link.sender;
+    ui.receiverAddr.textContent = config.link.receiver;
+
+    const specs = [
+      ["اندازه‌ی تکه", `${config.protocol.chunk_size} B`],
+      ["پنجره‌ی درخواست", `${config.protocol.window}`],
+      ["RTO", `${config.protocol.rto_ms} ms`],
+      ["حداکثر تلاش", `${config.protocol.max_retries}`],
+    ];
+    ui.specGrid.replaceChildren();
+    for (const [label, value] of specs) {
+      const item = el("div", "spec-item");
+      item.append(el("dt", "", label), el("dd", "", value));
+      ui.specGrid.append(item);
+    }
+
+    ui.fileLimit.textContent = `حداکثر حجم فایل ${formatBytes(config.max_input_bytes)} است.`;
+
+    const allCase = config.all_case || "all";
+    const names = [allCase, ...config.cases];
+    ui.sceneList.replaceChildren();
+    for (const [index, name] of names.entries()) {
+      const copy = caseCopy(name);
+      const option = el(
+        "label",
+        `scene-option${name === allCase ? " is-wide" : ""}`
+      );
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "run-case";
+      input.value = name;
+      input.checked = index === 0;
+
+      const indicator = el("span", "scene-indicator");
+      indicator.setAttribute("aria-hidden", "true");
+
+      const copyBox = el("span", "scene-copy");
+      const title = el("span", "scene-title");
+      title.append(el("span", "", copy.title), el("code", "scene-code", name));
+      copyBox.append(title, el("span", "scene-desc", copy.description));
+
+      option.append(input, indicator, copyBox);
+      ui.sceneList.append(option);
+    }
+    ui.runButton.disabled = false;
+  }
+
+  function setSelectedFile(file) {
+    if (!file) {
+      clearSelectedFile();
+      return;
+    }
+    if (app.config && file.size > app.config.max_input_bytes) {
+      showToast(
+        `حجم فایل از حد مجاز (${formatBytes(app.config.max_input_bytes)}) بیشتر است.`
+      );
+      clearSelectedFile();
+      return;
+    }
+    app.selectedFile = file;
+    ui.fileChosen.hidden = false;
+    ui.fileChosenName.textContent = file.name || "input.bin";
+    ui.fileChosenSize.textContent = formatBytes(file.size);
+  }
+
+  function clearSelectedFile() {
+    app.selectedFile = null;
+    ui.fileInput.value = "";
+    ui.fileChosen.hidden = true;
+    ui.fileChosenName.textContent = "";
+    ui.fileChosenSize.textContent = "";
+  }
+
+  function readFileBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === "string" ? reader.result : "";
+        const comma = result.indexOf(",");
+        resolve(comma >= 0 ? result.slice(comma + 1) : "");
+      };
+      reader.onerror = () => reject(new Error("خواندن فایل ورودی ممکن نشد."));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function resetForRun() {
+    ui.results.hidden = true;
+    ui.resultActions.replaceChildren();
+    ui.readout.replaceChildren();
+    ui.resultBody.replaceChildren();
+    ui.traceSelect.replaceChildren();
+    ui.traceMeta.replaceChildren();
+    ui.traceView.replaceChildren();
+    ui.consolePanel.hidden = false;
+    ui.consolePanel.classList.remove("is-running", "is-succeeded", "is-failed");
+    ui.consoleState.textContent = "آماده‌سازی";
+    ui.console.textContent = "";
+    ui.topology.classList.remove("is-running");
+    setProgress(0, 0, 0);
+    setRunStatus("preparing", "در حال آماده‌سازی فایل…");
+  }
+
+  async function startRun() {
+    if (app.running || !app.config) return;
+    const selected = ui.sceneList.querySelector('input[name="run-case"]:checked');
+    const caseName = selected ? selected.value : app.config.all_case || "all";
+
+    updateRunButton(true);
+    app.activeRunId = null;
+    app.pollFailures = 0;
+    if (app.pollTimer) {
+      clearTimeout(app.pollTimer);
+      app.pollTimer = null;
+    }
+    resetForRun();
+
+    try {
+      let input = null;
+      if (app.selectedFile) {
+        setRunStatus("preparing", "در حال خواندن فایل ورودی…");
+        const content = await readFileBase64(app.selectedFile);
+        input = {
+          name: app.selectedFile.name || "input.bin",
+          content_base64: content,
+        };
+        setRunStatus("preparing", "در حال ارسال درخواست به سرور…");
+      }
+      const run = await api("/api/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ case: caseName, input }),
+      });
+      app.activeRunId = run.id;
+      app.runId = run.id;
+      app.runCase = run.case;
+      renderRunState(run);
+      schedulePoll(200);
+    } catch (error) {
+      updateRunButton(false);
+      setRunStatus("failed", "اجرا شروع نشد");
+      setProgress(0, 0, 0);
+      setConsolePanel("failed", "خطا");
+      ui.console.textContent = error.message;
+      showToast(error.message);
+    }
+  }
+
+  function renderRunState(run) {
+    const shouldStick =
+      ui.console.scrollHeight - ui.console.scrollTop - ui.console.clientHeight < 32;
+    const logs = Array.isArray(run.logs) ? run.logs : [];
+    ui.console.textContent = logs.length ? logs.join("\n") : "";
+    if (shouldStick) ui.console.scrollTop = ui.console.scrollHeight;
+
+    const total = Number(run.total_cases) || 0;
+    const completed = Array.isArray(run.completed_cases)
+      ? run.completed_cases.length
+      : 0;
+    const status = run.status;
+
+    if (status === "queued") {
+      setRunStatus("queued", "در صف اجرا");
+      setProgress(completed, total, total ? (completed / total) * 100 : 0);
+      setConsolePanel("running", "در صف");
+      ui.topology.classList.remove("is-running");
+    } else if (status === "running") {
+      setRunStatus("running", "در حال شبیه‌سازی");
+      setProgress(completed, total, total ? (completed / total) * 100 : 0);
+      setConsolePanel("running", "در حال اجرا");
+      ui.topology.classList.add("is-running");
+    } else if (status === "succeeded") {
+      const done = Array.isArray(run.results) ? run.results.length : completed;
+      setRunStatus("succeeded", "اجرا کامل شد");
+      setProgress(done, total || done, 100);
+      setConsolePanel("succeeded", "تمام");
+      ui.topology.classList.remove("is-running");
+    } else {
+      setRunStatus(
+        "failed",
+        `اجرا ناموفق بود: ${run.error || "خطای نامشخص"}`
+      );
+      setProgress(completed, total, total ? (completed / total) * 100 : 0);
+      setConsolePanel("failed", "خطا");
+      ui.topology.classList.remove("is-running");
+    }
+  }
+
+  function schedulePoll(delay) {
+    if (app.pollTimer) clearTimeout(app.pollTimer);
+    app.pollTimer = setTimeout(pollRun, delay);
+  }
+
+  async function pollRun() {
+    app.pollTimer = null;
+    const runId = app.activeRunId;
+    if (!runId) return;
+    try {
+      const run = await api(`/api/runs/${encodeURIComponent(runId)}`);
+      if (runId !== app.activeRunId) return;
+      app.pollFailures = 0;
+      renderRunState(run);
+      if (run.status === "queued" || run.status === "running") {
+        schedulePoll(400);
+        return;
+      }
+      finishRun(run);
+    } catch (error) {
+      if (runId !== app.activeRunId) return;
+      app.pollFailures += 1;
+      if (app.pollFailures >= 3) {
+        app.activeRunId = null;
+        updateRunButton(false);
+        setRunStatus("failed", "ارتباط با سرور قطع شد");
+        setConsolePanel("failed", "خطا");
+        showToast(error.message);
+        return;
+      }
+      showToast("ارتباط با سرور برقرار نشد؛ تلاش دوباره…");
+      schedulePoll(1200);
+    }
+  }
+
+  function finishRun(run) {
+    updateRunButton(false);
+    if (run.status === "succeeded") {
+      renderResults(run);
+    }
+  }
+
+  function downloadLink(runId, name, label) {
+    const anchor = el("a", "download-link", label);
+    anchor.href = fileUrl(runId, name);
+    anchor.setAttribute("download", name);
+    return anchor;
+  }
+
+  function renderResults(run) {
+    const results = Array.isArray(run.results) ? run.results : [];
+    const files = Array.isArray(run.files) ? run.files : [];
+    const fileNames = new Set(files.map((file) => file.name));
+    const allCase = (app.config && app.config.all_case) || "all";
+    const scopeTitle =
+      run.case === allCase ? caseCopy(allCase).title : caseCopy(run.case).title;
+    const inputLabel = run.input_name
+      ? `فایل «${run.input_name}»`
+      : "نمونه‌ی داخلی";
+
+    app.runId = run.id;
+    app.runCase = run.case;
+    ui.results.hidden = false;
+    ui.resultsSubtitle.replaceChildren(
+      el("span", "", `اجرای ${scopeTitle} با ${inputLabel}. نتایج از `),
+      el("code", "", "summary.json"),
+      el("span", "", " خوانده شده‌اند.")
+    );
+
+    ui.resultActions.replaceChildren();
+    if (fileNames.has("summary.json")) {
+      ui.resultActions.append(
+        downloadLink(run.id, "summary.json", "دریافت summary.json")
+      );
+    }
+    if (fileNames.has("input.bin")) {
+      ui.resultActions.append(
+        downloadLink(run.id, "input.bin", "دریافت فایل ورودی")
+      );
+    } else if (fileNames.has("original.bin")) {
+      ui.resultActions.append(
+        downloadLink(run.id, "original.bin", "دریافت original.bin")
+      );
+    }
+
+    const totalElapsed = results.reduce(
+      (sum, item) => sum + (Number(item.elapsed_ms) || 0),
+      0
+    );
+    const totalRetries = results.reduce(
+      (sum, item) => sum + (Number(item.retries) || 0),
+      0
+    );
+    const totalDuplicates = results.reduce(
+      (sum, item) => sum + (Number(item.duplicates_ignored) || 0),
+      0
+    );
+    const bytes = results.length ? Number(results[0].bytes) || 0 : 0;
+    const metrics = [
+      { label: "بایت بازیابی‌شده", value: formatNumber(bytes), unit: "B" },
+      {
+        label: "سناریوی موفق",
+        value: formatNumber(results.length),
+        unit: `/ ${formatNumber(run.total_cases)}`,
+      },
+      { label: "مجموع زمان", value: formatMs(totalElapsed), unit: "ms" },
+      { label: "مجموع retry", value: formatNumber(totalRetries), unit: "" },
+      {
+        label: "duplicate نادیده‌گرفته‌شده",
+        value: formatNumber(totalDuplicates),
+        unit: "",
+      },
+    ];
+    ui.readout.replaceChildren();
+    for (const metric of metrics) {
+      const item = el("div", "readout-item");
+      item.setAttribute("role", "listitem");
+      item.append(el("span", "readout-label", metric.label));
+      const value = el("strong", "readout-value", metric.value);
+      if (metric.unit) value.append(el("small", "", metric.unit));
+      item.append(value);
+      ui.readout.append(item);
+    }
+
+    ui.resultBody.replaceChildren();
+    const maxElapsed = results.reduce(
+      (highest, item) => Math.max(highest, Number(item.elapsed_ms) || 0),
+      0
+    );
+    for (const result of results) {
+      const row = document.createElement("tr");
+
+      const caseCell = el("div", "case-cell");
+      caseCell.append(
+        el("strong", "", result.case),
+        el("span", "", caseCopy(result.case).title)
+      );
+      const caseColumn = document.createElement("td");
+      caseColumn.append(caseCell);
+      row.append(caseColumn);
+
+      const timeColumn = document.createElement("td");
+      const timeCell = el("div", "time-cell");
+      timeCell.append(el("span", "time-value", formatMs(result.elapsed_ms)));
+      const miniBar = el("span", "mini-bar");
+      miniBar.setAttribute("aria-hidden", "true");
+      const miniFill = el("span");
+      const elapsed = Number(result.elapsed_ms) || 0;
+      miniFill.style.width = `${
+        maxElapsed > 0 ? Math.max(3, (elapsed / maxElapsed) * 100) : 0
+      }%`;
+      miniBar.append(miniFill);
+      timeCell.append(miniBar);
+      timeColumn.append(timeCell);
+      row.append(timeColumn);
+
+      row.append(el("td", "num", formatNumber(result.order_retries)));
+      row.append(el("td", "num", formatNumber(result.timeout_retries)));
+      row.append(el("td", "num", formatNumber(result.retries)));
+      row.append(el("td", "num", formatNumber(result.duplicates_ignored)));
+      const drops = result.device_drops || {};
+      row.append(
+        el(
+          "td",
+          "drop-cell",
+          `SNACK ${Number(drops.SNACK) || 0} / DATA ${Number(drops.DATA) || 0}`
+        )
+      );
+
+      const matchColumn = document.createElement("td");
+      matchColumn.append(
+        el(
+          "span",
+          `match-badge${result.byte_equal ? "" : " is-mismatch"}`,
+          result.byte_equal ? "تطابق کامل" : "عدم تطابق"
+        )
+      );
+      row.append(matchColumn);
+
+      const filesColumn = document.createElement("td");
+      const links = el("div", "file-links");
+      const receivedFile =
+        result.received_file || `${result.case}.received.bin`;
+      if (fileNames.has(receivedFile)) {
+        const anchor = el("a", "table-link", "دریافت فایل");
+        anchor.href = fileUrl(run.id, receivedFile);
+        anchor.setAttribute("download", receivedFile);
+        links.append(anchor);
+      }
+      const traceFile = result.trace_file || `${result.case}.trace`;
+      if (fileNames.has(traceFile)) {
+        const button = el("button", "table-link", "دیدن رد رویداد");
+        button.type = "button";
+        button.addEventListener("click", () => {
+          ui.traceSelect.value = result.case;
+          loadTrace(result.case);
+          const reduceMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+          ).matches;
+          ui.tracePanel.scrollIntoView({
+            block: "start",
+            behavior: reduceMotion ? "auto" : "smooth",
+          });
+        });
+        links.append(button);
+      }
+      filesColumn.append(links);
+      row.append(filesColumn);
+      ui.resultBody.append(row);
+    }
+
+    const traceCases = results
+      .map((item) => item.case)
+      .filter((name) => fileNames.has(`${name}.trace`));
+    ui.traceSelect.replaceChildren();
+    if (traceCases.length === 0) {
+      ui.traceSelect.disabled = true;
+      const option = el("option", "", "بدون رد رویداد");
+      option.value = "";
+      ui.traceSelect.append(option);
+      ui.traceMeta.replaceChildren();
+      ui.traceView.replaceChildren(
+        el("div", "trace-empty", "برای این اجرا فایل .trace ثبت نشده است.")
+      );
+      return;
+    }
+    ui.traceSelect.disabled = false;
+    for (const name of traceCases) {
+      const option = el("option", "", name);
+      option.value = name;
+      ui.traceSelect.append(option);
+    }
+    ui.traceSelect.value = traceCases[0];
+    loadTrace(traceCases[0]);
+  }
+
+  function traceKind(message) {
+    if (message.includes("drop at peer device")) return "drop";
+    if (message.includes("ignore duplicate")) return "dupe";
+    if (message.includes("EAQ gap") || message.includes("retry ")) return "retry";
+    if (message.includes("RTO ") || message.includes("timeout")) return "timeout";
+    if (message.includes("deliver ")) return "deliver";
+    if (message.includes("complete ")) return "complete";
+    if (message.includes("send SNACK")) return "snack";
+    if (message.includes("DATA")) return "data";
+    return "meta";
+  }
+
+  function renderTrace(caseName, text) {
+    const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
+    const fragment = document.createDocumentFragment();
+    for (const line of lines) {
+      const match = line.match(/^\s*(\d+(?:\.\d+)?)\s*ms\s+(.*)$/);
+      const time = match ? `${match[1]} ms` : "";
+      const message = match ? match[2] : line;
+      const kind = traceKind(message);
+      const row = el("div", `trace-line trace-${kind}`);
+      row.append(
+        el("span", "trace-time", time),
+        el("span", "trace-msg", message)
+      );
+      fragment.append(row);
+    }
+    if (lines.length === 0) {
+      fragment.append(el("div", "trace-empty", "فایل رد رویداد خالی است."));
+    }
+    ui.traceMeta.replaceChildren(
+      el("strong", "", `${caseName}.trace`),
+      el("span", "", `${formatNumber(lines.length)} رویداد`)
+    );
+    ui.traceView.replaceChildren(fragment);
+    ui.traceView.scrollTop = 0;
+  }
+
+  async function loadTrace(caseName) {
+    const runId = app.runId;
+    if (!runId || !caseName) return;
+    const request = ++app.traceRequest;
+    ui.traceMeta.replaceChildren(el("span", "", "در حال بارگذاری…"));
+    ui.traceView.replaceChildren(
+      el("div", "trace-empty", "در حال خواندن فایل رد رویداد…")
+    );
+    try {
+      const response = await fetch(fileUrl(runId, `${caseName}.trace`), {
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const text = await response.text();
+      if (request !== app.traceRequest) return;
+      renderTrace(caseName, text);
+    } catch (error) {
+      if (request !== app.traceRequest) return;
+      ui.traceMeta.replaceChildren(el("span", "", `${caseName}.trace`));
+      ui.traceView.replaceChildren(
+        el(
+          "div",
+          "trace-empty",
+          `بارگذاری رد رویداد ممکن نشد (${error.message}).`
+        )
+      );
+    }
+  }
+
+  function bindEvents() {
+    ui.fileInput.addEventListener("change", () => {
+      const file = ui.fileInput.files && ui.fileInput.files[0];
+      setSelectedFile(file || null);
+    });
+    ui.fileClear.addEventListener("click", clearSelectedFile);
+
+    for (const type of ["dragenter", "dragover"]) {
+      ui.fileField.addEventListener(type, (event) => {
+        event.preventDefault();
+        ui.fileField.classList.add("is-dragging");
+      });
+    }
+    for (const type of ["dragleave", "dragend", "drop"]) {
+      ui.fileField.addEventListener(type, (event) => {
+        event.preventDefault();
+        ui.fileField.classList.remove("is-dragging");
+      });
+    }
+    ui.fileField.addEventListener("drop", (event) => {
+      const files = event.dataTransfer && event.dataTransfer.files;
+      if (files && files[0]) setSelectedFile(files[0]);
+    });
+
+    ui.runButton.addEventListener("click", startRun);
+    ui.traceSelect.addEventListener("change", () => {
+      if (ui.traceSelect.value) loadTrace(ui.traceSelect.value);
+    });
+  }
+
+  async function init() {
+    bindEvents();
+    try {
+      const config = await api("/api/config");
+      app.config = config;
+      applyConfig(config);
+      setConnection("ready", "سرور آماده است");
+    } catch (error) {
+      setConnection("error", "سرور در دسترس نیست");
+      setRunStatus("failed", "سرور در دسترس نیست");
+      ui.sceneList.replaceChildren(
+        el(
+          "p",
+          "scene-error",
+          "دریافت تنظیمات از سرور ممکن نشد. server.py را اجرا کن و صفحه را دوباره بارگذاری کن."
+        )
+      );
+      showToast(error.message);
+    }
+  }
+
+  init();
+})();
