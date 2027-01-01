@@ -3,73 +3,257 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <title>RDQ lab — File Transfer Simulator</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=state2">
+  <script src="/app.js?v=state2" defer></script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="header-inner">
-      <div class="brand">
-        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
-          <rect x="3" y="10" width="13" height="28" rx="2"></rect>
-          <rect x="32" y="10" width="13" height="28" rx="2"></rect>
-          <path d="M18 21h12"></path>
-          <path d="M27 18l3 3-3 3"></path>
-          <path d="M30 28H18"></path>
-          <path d="M21 25l-3 3 3 3"></path>
-        </svg>
-        <div>
-          <h1><span class="brand-name">RDQ</span><span class="brand-tail">lab</span></h1>
-          <p>Reliable file transfer over a single UDP link</p>
-        </div>
-      </div>
-      <div class="connection" id="connection" role="status" aria-live="polite">
-        <span class="connection-dot" aria-hidden="true"></span>
-        <span id="connection-text">Connecting to server…</span>
-      </div>
-    </div>
-  </header>
+  <a class="skip-link" href="#viz-panel">Skip to protocol replay</a>
 
   <main class="page">
-    <section class="board" aria-labelledby="board-title">
-      <div class="board-copy">
-        <h2 id="board-title">Receiver-driven requests, in-order delivery</h2>
-        <p>The receiver requests each chunk with a SNACK, and the sender returns only that chunk. The request window, gap detection, and retransmission timer recover lost packets.</p>
-      </div>
-      <div class="topology" id="topology" role="group" aria-label="Two nodes, sender and receiver, on a point-to-point link at 5 Mbps with 2 ms delay">
-        <article class="station station-sender">
-          <span class="station-role">Sender</span>
-          <strong class="station-name">Sender</strong>
-          <code class="station-addr" id="sender-addr">10.1.1.1:9000</code>
-          <span class="station-note">Serves DATA in response to requests</span>
-        </article>
-        <div class="link">
-          <div class="link-specs">
-            <span id="link-rate">5 Mbps</span>
-            <span id="link-delay">2 ms</span>
-          </div>
-          <div class="link-track" aria-hidden="true">
-            <span class="link-packet link-packet-snack"></span>
-            <span class="link-packet link-packet-data"></span>
-          </div>
-          <div class="link-caption">SNACK and DATA over one UDP flow</div>
+    <section class="viz-panel panel" id="viz-panel" aria-labelledby="viz-title">
+      <div class="viz-head">
+        <h1 id="viz-title">Receiver state</h1>
+        <nav class="quick-links" aria-label="Simulation controls"><a href="#scenario">Scenario</a><a href="#run-button">Run ↓</a></nav>
+        <div class="source-wrap">
+          <span class="source-badge" id="viz-source" data-kind="preview">Preview · data-loss</span>
+          <span class="source-note" hidden id="viz-source-note">Built-in results-state/data-loss.trace · event 0</span>
         </div>
-        <article class="station station-receiver">
-          <span class="station-role">Receiver</span>
-          <strong class="station-name">Receiver</strong>
-          <code class="station-addr" id="receiver-addr">10.1.1.2:9001</code>
-          <span class="station-note">EAQ, buffer, and in-order delivery</span>
+      </div>
+
+      <div class="transport" id="topology" role="group" aria-label="Sender on the left, receiver on the right. DATA travels left to right. SNACK travels right to left.">
+        <article class="node node-sender" id="node-sender">
+          <div class="node-badge" aria-hidden="true">S</div>
+          <div class="node-body">
+            <span class="node-role">Sender</span>
+            <code class="node-addr" id="sender-addr">10.1.1.1:9000</code>
+          </div>
+          <span class="node-activity" id="sender-activity" aria-hidden="true"></span>
         </article>
+
+        <div class="lanes" aria-hidden="true">
+          <div class="lane lane-data">
+            <span class="lane-name">DATA <span class="lane-arrow">→</span></span>
+            <div class="lane-track" id="lane-data-track"></div>
+          </div>
+          <div class="lane lane-snack">
+            <span class="lane-name"><span class="lane-arrow">←</span> SNACK</span>
+            <div class="lane-track" id="lane-snack-track"></div>
+          </div>
+          <div class="link-meta">
+            <span id="link-rate">5 Mbps</span>
+            <span class="meta-dot">·</span>
+            <span id="link-delay">2 ms</span>
+            <span class="meta-dot">·</span>
+            <span>one UDP flow</span>
+          </div>
+        </div>
+
+        <article class="node node-receiver" id="node-receiver">
+          <div class="node-badge" aria-hidden="true">R</div>
+          <div class="node-body">
+            <span class="node-role">Receiver</span>
+            <code class="node-addr" id="receiver-addr">10.1.1.2:9001</code>
+          </div>
+          <span class="node-activity" id="receiver-activity" aria-hidden="true"></span>
+        </article>
+      </div>
+
+      <div class="replay" aria-label="Trace replay controls">
+        <div class="replay-controls" role="group" aria-label="Playback">
+          <button type="button" class="ctl-btn" id="viz-restart" aria-label="Stop and reset trace" title="Stop and reset">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="fill-glyph" x="5.5" y="5.5" width="13" height="13" rx="1.5"/></svg>
+          </button>
+          <button type="button" class="ctl-btn" id="viz-prev" aria-label="Step back one event" title="Step back">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 9 12l9 6z"/><path d="M6 6v12"/></svg>
+          </button>
+          <button type="button" class="ctl-btn ctl-play" id="viz-play" aria-label="Play trace" title="Play">
+            <span class="ctl-icon" id="viz-play-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="fill-glyph" d="M8 5.5v13l11-6.5z"/></svg>
+            </span>
+            <span id="viz-play-label">Play</span>
+          </button>
+          <button type="button" class="ctl-btn" id="viz-next" aria-label="Step forward one event" title="Step forward">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l9 6-9 6z"/><path d="M18 6v12"/></svg>
+          </button>
+          <label class="speed-field" for="viz-speed">
+            <span class="sr-only">Playback speed</span>
+            <select id="viz-speed" title="Playback speed">
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+          </label>
+        </div>
+        <div class="scrub">
+          <label class="sr-only" for="viz-range">Trace replay position</label>
+          <input type="range" id="viz-range" min="0" max="0" step="1" value="0">
+        </div>
+      </div>
+
+      <div class="event-bar">
+        <div class="event-main">
+          <span class="event-index" id="viz-event-index">Loading preview…</span>
+          <span class="event-time" id="viz-event-time">—</span>
+          <span class="event-title" id="viz-event-text" aria-live="polite">Loading the built-in data-loss trace…</span>
+        </div>
+        <code class="event-raw" id="viz-event-raw" title="Raw trace event">—</code>
+      </div>
+
+      <section class="rv-panel" id="receiver-vars" aria-labelledby="rv-title">
+        <div class="rv-head">
+          <h2 class="rv-title" id="rv-title">Receiver state variables</h2>
+          <span class="rv-status" id="rv-status" data-state="empty">Start</span>
+        </div>
+        <div class="rv-layout">
+          <dl class="rv-metrics" aria-label="Connection state variables and timers">
+            <div class="rv-metric" data-var="una" title="RCV.UNA: left edge of the receiver's expected responses in the EAQ; advances when a SNACK is retransmitted.">
+              <dt>RCV.UNA</dt><dd><code id="rv-una">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="nxt" title="RCV.NXT: next sequence number not yet requested.">
+              <dt>RCV.NXT</dt><dd><code id="rv-nxt">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="ack" title="RCV.ACK: inclusive byte offset of the last byte delivered to the application in order; null before delivery.">
+              <dt>RCV.ACK</dt><dd><code id="rv-ack">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="end" title="RCV.END: right edge of the EAQ list; null when the EAQ is empty.">
+              <dt>RCV.END</dt><dd><code id="rv-end">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="rto_ms" title="RTO: adaptive retransmission timeout; starts from the configured Initial RTO.">
+              <dt>Adaptive RTO (ms)</dt><dd><code id="rv-rto">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="srtt_ms" title="SRTT: smoothed round-trip time estimate of the receiver's SNACKs; null until measured.">
+              <dt>SRTT (ms)</dt><dd><code id="rv-srtt">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="freed" title="Freed chunks: number of sender chunks released after RCV.ACK discard notifications.">
+              <dt>Freed chunks</dt><dd><code id="rv-freed">—</code></dd>
+            </div>
+          </dl>
+          <div class="rv-eaq">
+            <table class="rv-eaq-table" aria-label="Receiver EAQ entries, ordered oldest to newest">
+              <thead>
+                <tr>
+                  <th scope="col" title="SNACK.SEQ: sequence number of the data packet this SNACK requests.">SNACK.SEQ</th>
+                  <th scope="col" title="SNACK.TS: SNACK (re)transmission timestamp in milliseconds, relative to the trace.">SNACK.TS (ms)</th>
+                  <th scope="col" title="SNACK.RTX: true marks SNACK.SEQ for retransmission and prioritizes it over RCV.NXT.">SNACK.RTX</th>
+                  <th scope="col" title="SNACK.OOO: out-of-order arrivals observed after this SNACK was sent; reset on (re)transmission.">SNACK.OOO</th>
+                </tr>
+              </thead>
+              <tbody id="rv-eaq-body"></tbody>
+            </table>
+            <p class="rv-eaq-empty" id="rv-eaq-empty">—</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="receiver-grid">
+        <section class="buffer-card" id="buffer-card" aria-labelledby="buffer-title">
+          <div class="card-head">
+            <div>
+              <div class="card-title-row">
+                <h3 id="buffer-title">Reassembly buffer</h3>
+                <span class="buffer-count" id="buffer-count" data-state="idle">Empty</span>
+              </div>
+              <p class="card-note">Received and CRC-valid, not yet delivered.</p>
+            </div>
+            <div class="info-wrap" id="crc-info">
+              <button type="button" class="info-btn" id="crc-info-btn" aria-expanded="false" aria-controls="crc-tooltip" aria-describedby="crc-tooltip">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.4" r=".9" class="fill-glyph"/></svg>
+                <span>CRC vs. delivery</span>
+              </button>
+              <div class="tooltip" id="crc-tooltip" role="tooltip">
+                <strong>CRC32 decides acceptance. Order decides delivery.</strong>
+                <p>A DATA packet that passes CRC enters this buffer immediately, even when earlier chunks are missing. It reaches the file only once every lower-numbered chunk has arrived, in order. A packet that fails CRC is discarded before it changes any state.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="buffer-summary">
+            <div class="buffer-summary-main">
+              <span class="summary-label">Buffered IDs</span>
+              <span class="summary-ids" id="buffer-ids">—</span>
+            </div>
+            <div class="buffer-metrics">
+              <span><strong id="buffer-delivered">0</strong> delivered</span>
+              <span>next: <strong id="buffer-next">—</strong></span>
+              <span><strong id="buffer-total">—</strong> chunks</span>
+            </div>
+            <div class="delivery-progress" aria-hidden="true"><span id="delivery-fill"></span></div>
+          </div>
+
+          <ol class="chunk-grid" id="chunk-grid" aria-label="Chunk states, in file order"></ol>
+        </section>
+
+        <section class="eaq-card" aria-labelledby="eaq-title">
+          <div class="card-head">
+            <div>
+              <div class="card-title-row">
+                <h3 id="eaq-title">Pending EAQ</h3>
+                <span class="count-pill" id="eaq-count" data-state="idle">0 / 4</span>
+              </div>
+              <p class="card-note">Sliding window · 4 slots</p>
+            </div>
+          </div>
+
+          <div class="eaq-axis" aria-hidden="true"><span>oldest</span><span>newest · tail</span></div>
+          <ol class="eaq-slots" id="eaq-slots" aria-label="Pending EAQ: four request slots, oldest first"></ol>
+          <p class="eaq-note" id="eaq-note">Oldest at left. Retries re-enter at the tail.</p>
+        </section>
+      </div>
+
+      <div class="state-legend" aria-label="Chunk state legend">
+        <h3 class="legend-title">Chunk states</h3>
+        <ul class="legend-list">
+          <li class="legend-item">
+            <span class="lg-tile state-idle" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="8" stroke-dasharray="2.5 3.5"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Idle</strong><small>not requested</small></span>
+          </li>
+          <li class="legend-item">
+            <span class="lg-tile state-requested" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h12"/><path d="m13 7 5 5-5 5"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Requested</strong><small>SNACK pending</small></span>
+          </li>
+          <li class="legend-item">
+            <span class="lg-tile state-buffered" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M4 13l2-7h12l2 7v6H4z"/><path d="M4 13h5l1.5 3h3L15 13h5"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Buffered</strong><small>held for order</small></span>
+          </li>
+          <li class="legend-item">
+            <span class="lg-tile state-delivered" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="8"/><path d="m8.5 12.3 2.5 2.5 4.7-5.1"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Delivered</strong><small>written in order</small></span>
+          </li>
+          <li class="legend-item">
+            <span class="lg-tile state-lost" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="8"/><path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Lost / corrupt</strong><small>dropped or failed CRC</small></span>
+          </li>
+          <li class="legend-item">
+            <span class="lg-tile state-retried" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M19 12a7 7 0 0 1-12.4 4.4"/><path d="M5 12a7 7 0 0 1 12.4-4.4"/><path d="M17.2 4.3v3.5h-3.5"/><path d="M6.8 19.7v-3.5h3.5"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Retried</strong><small>re-requested</small></span>
+          </li>
+        </ul>
       </div>
     </section>
 
-    <div class="deck">
+    <div class="deck" id="scenario">
       <section class="panel scene-panel" aria-labelledby="scene-title">
         <div class="panel-head">
           <div>
-            <h2 id="scene-title">Fault scenario</h2>
-            <p>Each scenario injects loss, duplication, or corruption into the same RDQ logic.</p>
+            <p class="eyebrow">Step 1</p>
+            <h2 id="scene-title">Scenario</h2>
           </div>
         </div>
         <fieldset class="scene-list" id="scene-list">
@@ -80,15 +264,19 @@
       <section class="panel run-panel" aria-labelledby="run-title">
         <div class="panel-head">
           <div>
-            <h2 id="run-title">Run simulation</h2>
-            <p>Runs on the Linux server through <code>src/simulate.py</code>.</p>
+            <p class="eyebrow">Step 2</p>
+            <h2 id="run-title">Simulation</h2>
           </div>
+      <div class="connection" id="connection" role="status" aria-live="polite">
+        <span class="connection-dot" aria-hidden="true"></span>
+        <span id="connection-text">Connecting to server…</span>
+      </div>
         </div>
 
         <div class="file-field" id="file-field">
-          <label class="field-label" for="file-input">Optional input file</label>
+          <label class="field-label" for="file-input">Input file <span class="optional">optional</span></label>
           <input class="file-input" id="file-input" type="file">
-          <p class="field-hint" id="file-hint">Without a file, the built-in sample from <code>src/simulate.py</code> is generated. You can also drop a file here. <span id="file-limit"></span></p>
+          <p class="field-hint">Default: built-in sample.<span id="file-limit"></span></p>
           <div class="file-chosen" id="file-chosen" hidden>
             <span class="file-chosen-name" id="file-chosen-name"></span>
             <span class="file-chosen-size" id="file-chosen-size"></span>
@@ -116,10 +304,10 @@
     </div>
 
     <section class="panel console-panel" id="console-panel" aria-labelledby="console-title" hidden>
-      <div class="panel-head">
+      <div class="panel-head console-head">
         <div>
-          <h2 id="console-title">Live output</h2>
-          <p>Lines printed by <code>src/simulate.py</code></p>
+          <p class="eyebrow">Output</p>
+          <h2 id="console-title">Simulation log</h2>
         </div>
         <span class="console-state" id="console-state">Waiting</span>
       </div>
@@ -129,8 +317,9 @@
     <section class="results" id="results" aria-labelledby="results-title" hidden>
       <div class="results-head">
         <div>
+          <p class="eyebrow">Step 3</p>
           <h2 id="results-title">Results</h2>
-          <p id="results-subtitle">Results are read directly from <code>summary.json</code>.</p>
+          <p id="results-subtitle" class="head-note">Run results</p>
         </div>
         <div class="result-actions" id="result-actions"></div>
       </div>
@@ -140,8 +329,8 @@
       <section class="panel table-panel" aria-labelledby="table-title">
         <div class="panel-head">
           <div>
+            <p class="eyebrow">Summary</p>
             <h2 id="table-title">Per scenario</h2>
-            <p>Simulation time, retry counts, and output files for each run.</p>
           </div>
         </div>
         <div class="table-scroll">
@@ -166,26 +355,18 @@
       </section>
 
       <section class="panel trace-panel" id="trace-panel" aria-labelledby="trace-title">
-        <div class="trace-head">
+        <div class="panel-head trace-head">
           <div>
-            <h2 id="trace-title">Event trace</h2>
-            <p>The chronological order of SNACK, DATA, timeouts, and retries is recorded in <code>.trace</code> files.</p>
+            <p class="eyebrow">Trace log</p>
+            <h2 id="trace-title">Raw trace</h2>
           </div>
           <label class="trace-picker" for="trace-select">
             <span>Scenario</span>
             <select id="trace-select"></select>
           </label>
         </div>
-        <div class="trace-legend" aria-hidden="true">
-          <span class="legend-item legend-snack">SNACK</span>
-          <span class="legend-item legend-data">DATA</span>
-          <span class="legend-item legend-retry">retry</span>
-          <span class="legend-item legend-drop">drop</span>
-          <span class="legend-item legend-corrupt">corrupt</span>
-          <span class="legend-item legend-deliver">deliver</span>
-        </div>
         <div class="trace-meta" id="trace-meta"></div>
-        <div class="trace-view" id="trace-view" tabindex="0" aria-label="Event trace for the selected scenario"></div>
+        <div class="trace-view" id="trace-view" tabindex="0" aria-label="Raw event trace for the selected scenario"></div>
       </section>
     </section>
   </main>

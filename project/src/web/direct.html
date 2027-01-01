@@ -1,0 +1,6408 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>RDQ lab — File Transfer Simulator</title>
+<style>:root {
+  color-scheme: light;
+  --bg: #edf2f4;
+  --panel: #ffffff;
+  --panel-soft: #f6f9fa;
+  --ink: #13222c;
+  --ink-soft: #334956;
+  --muted: #5b6e7a;
+  --line: #cfdae0;
+  --line-soft: #e2eaee;
+  --line-strong: #9fb4bf;
+  --accent: #0a6b70;
+  --accent-strong: #075358;
+  --accent-wash: #e3f2f1;
+  --data-ink: #075358;
+  --data-wash: #effaf9;
+  --snack-ink: #1e40af;
+  --snack-wash: #eff5ff;
+
+  /* Chunk state palette: gray, blue, yellow, green, red, orange */
+  --idle: #5a6b78;
+  --idle-bg: #eef2f6;
+  --idle-line: #9aa8b5;
+  --requested: #1d4ed8;
+  --requested-bg: #e0edff;
+  --requested-line: #2563eb;
+  --buffered: #713f12;
+  --buffered-bg: #fef3c7;
+  --buffered-line: #ca8a04;
+  --buffered-stripe: #fde68a;
+  --delivered: #166534;
+  --delivered-bg: #dcfce7;
+  --delivered-line: #16a34a;
+  --lost: #b91c1c;
+  --lost-bg: #fee2e2;
+  --lost-line: #dc2626;
+  --retried: #c2410c;
+  --retried-bg: #ffedd5;
+  --retried-line: #ea580c;
+
+  --radius-panel: 16px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --shadow-panel: 0 1px 2px rgba(16, 35, 47, 0.05), 0 18px 40px -30px rgba(16, 35, 47, 0.35);
+  --shadow-viz: 0 2px 4px rgba(16, 35, 47, 0.06), 0 28px 60px -36px rgba(10, 65, 75, 0.45);
+  --font-ui: "Inter", "Aptos", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.55;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 520px at 88% -10%, rgba(10, 107, 112, 0.11), transparent 70%),
+    linear-gradient(180deg, #f0f5f7 0, #edf2f4 420px, #ebf0f2 100%);
+  background-repeat: no-repeat;
+  -webkit-font-smoothing: antialiased;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+::selection {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+code {
+  font-family: var(--font-mono);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 200;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: top 0.15s ease;
+}
+
+.skip-link:focus {
+  top: 10px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  line-height: 1.35;
+}
+
+.glyph {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fill-glyph,
+.glyph .fill-glyph {
+  fill: currentColor !important;
+  stroke: none !important;
+}
+
+/* ------------------------------------------------------------------
+ * Header
+ * ------------------------------------------------------------------ */
+
+.connection {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.connection-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b45309;
+  flex: none;
+}
+
+.connection.is-ready .connection-dot {
+  background: var(--delivered-line);
+}
+
+.connection.is-error .connection-dot {
+  background: var(--lost-line);
+}
+
+/* ------------------------------------------------------------------
+ * Page
+ * ------------------------------------------------------------------ */
+
+.page {
+  width: min(1240px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 20px 0 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+.panel-head {
+  padding: 18px 20px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.head-note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+/* ------------------------------------------------------------------
+ * Protocol replay panel
+ * ------------------------------------------------------------------ */
+
+.viz-panel {
+  position: relative;
+  padding: 20px 22px 18px;
+  border-color: #b7cad2;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdfd 100%);
+  box-shadow: var(--shadow-viz);
+  scroll-margin-top: 84px;
+}
+
+.viz-panel::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 22px;
+  right: 22px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0 27%,
+    var(--requested-line) 27% 48%,
+    var(--buffered-line) 48% 70%,
+    var(--delivered-line) 70% 86%,
+    var(--retried-line) 86% 100%
+  );
+}
+
+.viz-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.viz-head h1 {
+  margin: 0;
+  font-size: clamp(1.42rem, 2.3vw, 1.72rem);
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+}
+
+.source-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  text-align: right;
+}
+
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel-soft);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.source-badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+
+.source-badge[data-kind="preview"] {
+  background: var(--accent-wash);
+  border-color: #b3d7d4;
+  color: var(--accent-strong);
+}
+
+.source-badge[data-kind="preview"]::before {
+  background: var(--accent);
+}
+
+.source-badge[data-kind="trace"] {
+  background: #edf4ff;
+  border-color: #c3d6f4;
+  color: #1e40af;
+}
+
+.source-badge[data-kind="trace"]::before {
+  background: var(--requested-line);
+}
+
+.source-note {
+  font-size: 0.72rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* Transport strip */
+
+.transport {
+  display: grid;
+  grid-template-columns: minmax(150px, 192px) minmax(0, 1fr) minmax(150px, 192px);
+  grid-template-areas: "sender lanes receiver";
+  align-items: stretch;
+  gap: 12px;
+  padding: 13px;
+  margin: 0 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, #f8fbfc 0%, #f2f7f9 100%);
+}
+
+.node {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-areas:
+    "badge body"
+    "activity activity";
+  align-items: start;
+  gap: 6px 9px;
+  min-width: 0;
+  padding: 10px 11px 8px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--panel);
+}
+
+.node-sender {
+  grid-area: sender;
+}
+
+.node-receiver {
+  grid-area: receiver;
+}
+
+.node.is-running {
+  border-color: #a6c0c8;
+}
+
+.node-badge {
+  grid-area: badge;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.node-receiver .node-badge {
+  background: var(--accent);
+}
+
+.node-body {
+  grid-area: body;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.node-role {
+  font-size: 0.63rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.node-addr {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.node-note {
+  font-size: 0.7rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.node-activity {
+  grid-area: activity;
+  display: flex;
+  align-items: center;
+  height: 3.3em;
+  min-height: 3.3em;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 0.67rem;
+  font-weight: 800;
+  line-height: 1.22;
+  text-align: left;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  color: transparent;
+}
+
+.node-activity:empty {
+  visibility: hidden;
+}
+
+.node-activity[data-tone="send"] {
+  color: #1e40af;
+  background: #e8f0ff;
+  border-color: #b1c8f3;
+}
+
+.node-activity[data-tone="good"] {
+  color: #14532d;
+  background: #e7f7ec;
+  border-color: #9bd3ae;
+}
+
+.node-activity[data-tone="warn"] {
+  color: #7c3a0c;
+  background: #fff1dd;
+  border-color: #efc18a;
+}
+
+.node-activity[data-tone="bad"] {
+  color: #991b1b;
+  background: #fee7e6;
+  border-color: #eaa9a5;
+}
+
+.node-activity[data-tone="none"] {
+  color: transparent;
+  background: transparent;
+  border-color: transparent;
+}
+
+.node.is-active {
+  border-color: #8eb5bb;
+  box-shadow: inset 0 0 0 1px rgba(10, 107, 112, 0.16);
+}
+
+.lanes {
+  grid-area: lanes;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.lane {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lane-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.lane-data .lane-name {
+  color: var(--data-ink);
+}
+
+.lane-snack .lane-name {
+  color: var(--snack-ink);
+}
+
+.lane-arrow {
+  font-size: 0.86em;
+  line-height: 1;
+}
+
+.lane-track {
+  position: relative;
+  height: calc(var(--lane-rows, 1) * 20px + 4px);
+  min-height: 36px;
+  min-width: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line-soft);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.lane-data .lane-track {
+  background: linear-gradient(90deg, rgba(10, 107, 112, 0.05), rgba(10, 107, 112, 0.14));
+}
+
+.lane-snack .lane-track {
+  background: linear-gradient(270deg, rgba(37, 99, 235, 0.05), rgba(37, 99, 235, 0.14));
+}
+
+.lane-track::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.transport.is-running .lane-data .lane-track::before {
+  background-image: repeating-linear-gradient(90deg, rgba(10, 107, 112, 0.18) 0 2px, transparent 2px 16px);
+  background-size: 16px 100%;
+  animation: lane-flow 1.1s linear infinite;
+}
+
+.transport.is-running .lane-snack .lane-track::before {
+  background-image: repeating-linear-gradient(90deg, rgba(37, 99, 235, 0.18) 0 2px, transparent 2px 16px);
+  background-size: 16px 100%;
+  animation: lane-flow 1.1s linear infinite reverse;
+}
+
+.viz-panel:not(.is-playing) .transport.is-running .lane-track::before {
+  animation-play-state: paused;
+}
+
+.packet-chip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  max-width: calc(100% - 8px);
+  padding: 0 5px;
+  border: 1.5px solid;
+  border-radius: 999px;
+  background: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(16, 35, 47, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.9);
+  transform: translate(0, 0);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.packet-data {
+  color: var(--data-ink);
+  background: var(--data-wash);
+  border-color: #86c4c0;
+}
+
+.packet-snack {
+  color: var(--snack-ink);
+  background: var(--snack-wash);
+  border-color: #a5c0ee;
+}
+
+.chip-seq {
+  flex: none;
+}
+
+.chip-mark {
+  flex: none;
+  font-size: 0.66rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.chip-extra {
+  flex: none;
+  font-weight: 700;
+}
+
+.packet-chip.is-compact {
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.packet-chip.is-compact .chip-extra {
+  display: none;
+}
+
+.packet-chip.status-lost {
+  color: #991b1b;
+  background: #fee7e6;
+  border-color: var(--lost-line);
+  border-style: dashed;
+}
+
+.packet-chip.status-corrupt {
+  color: #991b1b;
+  background: repeating-linear-gradient(135deg, #fff1f0 0 5px, #fee2e2 5px 10px);
+  border-color: var(--lost-line);
+  border-style: dashed;
+}
+
+.packet-chip.status-duplicate {
+  color: #92400e;
+  background: #fffbeb;
+  border-color: #e7a52d;
+  border-style: dashed;
+}
+
+.link-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.meta-dot {
+  color: var(--line-strong);
+}
+
+/* Replay controls */
+
+.replay {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ctl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+}
+
+.ctl-btn:hover {
+  background: #f1f7f8;
+  border-color: #839fa9;
+}
+
+.ctl-btn:active {
+  transform: translateY(1px);
+}
+
+.ctl-btn svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ctl-btn svg .fill-glyph {
+  fill: currentColor !important;
+  stroke: none !important;
+}
+
+.ctl-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+
+.ctl-play {
+  flex: 0 0 7rem;
+  width: 7rem;
+  min-width: 7rem;
+  padding: 0 10px;
+  border-color: var(--accent-strong);
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 2px 0 rgba(7, 83, 88, 0.35);
+}
+
+#viz-play-label {
+  display: inline-block;
+  min-width: 3.9em;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ctl-play:hover {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+.ctl-play svg {
+  fill: none;
+  stroke: #ffffff;
+}
+
+.speed-field {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 2px;
+}
+
+.speed-field select {
+  width: 4.9rem;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.scrub {
+  flex: 1 1 200px;
+  min-width: 150px;
+  display: flex;
+  align-items: center;
+}
+
+#viz-range {
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.event-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  align-items: start;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 9px;
+  background: var(--panel-soft);
+}
+
+.event-main {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 2px;
+  min-width: 0;
+}
+
+.event-index {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.event-time {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--ink);
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #e6eef2;
+  white-space: nowrap;
+}
+
+.event-title {
+  grid-column: 3;
+  min-width: 0;
+  min-height: 2.84em;
+  font-size: 0.87rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.42;
+}
+
+.event-raw {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 3.5em;
+  padding: 2px 7px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 0.69rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* Receiver buffer + EAQ */
+
+.receiver-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.buffer-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 310px;
+  border: 1.5px solid #d9c186;
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, #fffdf5 0%, #fffefa 100%);
+  box-shadow: inset 0 4px 0 rgba(202, 138, 4, 0.18), 0 1px 2px rgba(16, 35, 47, 0.04);
+}
+
+.eaq-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 310px;
+  border: 1.5px solid #bfd1e8;
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, #f7faff 0%, #fbfdff 100%);
+  box-shadow: inset 0 4px 0 rgba(37, 99, 235, 0.12), 0 1px 2px rgba(16, 35, 47, 0.04);
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+  padding: 15px 16px 0;
+}
+
+.card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-head h3 {
+  margin: 0;
+  font-size: 1.04rem;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+}
+
+.card-note {
+  margin: 4px 0 0;
+  max-width: 48ch;
+  color: var(--muted);
+  font-size: 0.77rem;
+  line-height: 1.45;
+}
+
+.buffer-count,
+.count-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid var(--idle-line);
+  border-radius: 999px;
+  background: var(--idle-bg);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.buffer-count[data-state="buffered"] {
+  color: var(--buffered);
+  border-color: var(--buffered-line);
+  background: repeating-linear-gradient(135deg, #fef3c7 0 7px, var(--buffered-stripe) 7px 14px);
+}
+
+.buffer-count[data-state="idle"],
+.count-pill[data-state="idle"] {
+  border-style: dashed;
+}
+
+.count-pill[data-state="requested"] {
+  color: #1e40af;
+  border-color: #8eb2ed;
+  background: var(--requested-bg);
+}
+
+/* Tooltip */
+
+.info-wrap {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+  z-index: 6;
+}
+
+.info-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink-soft);
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.info-btn:hover,
+.info-wrap.is-open .info-btn {
+  border-color: #86adb2;
+  background: #edf7f6;
+  color: var(--accent-strong);
+}
+
+.info-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.info-btn svg .fill-glyph {
+  fill: currentColor !important;
+  stroke: none !important;
+}
+
+.tooltip {
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  z-index: 40;
+  width: min(340px, calc(100vw - 48px));
+  padding: 13px 14px;
+  border: 1px solid #2a404c;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #eff5f7;
+  box-shadow: 0 16px 36px -14px rgba(9, 28, 38, 0.6);
+  font-size: 0.79rem;
+  line-height: 1.5;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s;
+  pointer-events: none;
+}
+
+.tooltip::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 22px;
+  width: 10px;
+  height: 10px;
+  background: var(--ink);
+  border-left: 1px solid #2a404c;
+  border-top: 1px solid #2a404c;
+  transform: rotate(45deg);
+}
+
+.tooltip strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #ffffff;
+  font-size: 0.81rem;
+  line-height: 1.4;
+}
+
+.tooltip p {
+  margin: 0;
+}
+
+.info-wrap.is-open .tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+/* Buffer summary and chunk grid */
+
+.buffer-summary {
+  display: grid;
+  gap: 8px;
+  margin: 12px 16px 0;
+  padding: 11px 12px 10px;
+  border: 1px solid #e5d1a0;
+  border-radius: 10px;
+  background: #fff8e6;
+}
+
+.buffer-summary-main {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+
+.summary-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #855a12;
+  white-space: nowrap;
+}
+
+.summary-ids {
+  font-family: var(--font-mono);
+  font-size: 1.06rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--buffered);
+  overflow-wrap: anywhere;
+}
+
+.summary-ids[data-state="idle"] {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.buffer-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.buffer-metrics strong {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.delivery-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: #ecdcb8;
+  overflow: hidden;
+}
+
+.delivery-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--delivered-line);
+}
+
+.chunk-grid {
+  list-style: none;
+  margin: 14px 16px 16px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 8px;
+  align-content: start;
+}
+
+.chunk-tile {
+  position: relative;
+  min-width: 0;
+  list-style: none;
+}
+
+.tile-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  min-height: 74px;
+  padding: 7px 8px 6px;
+  border: 1.5px solid;
+  border-radius: 10px;
+}
+
+.tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tile-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.tile-icon .glyph {
+  width: 17px;
+  height: 17px;
+}
+
+.tile-seq {
+  font-family: var(--font-mono);
+  font-size: 1.08rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.tile-tag {
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chunk-tile.state-idle .tile-inner {
+  color: var(--idle);
+  background: var(--idle-bg);
+  border-color: var(--idle-line);
+  border-style: dashed;
+}
+
+.chunk-tile.state-requested .tile-inner {
+  color: var(--requested);
+  background: var(--requested-bg);
+  border-color: var(--requested-line);
+}
+
+.chunk-tile.state-buffered .tile-inner {
+  color: var(--buffered);
+  background: repeating-linear-gradient(135deg, #fff3c4 0 8px, var(--buffered-stripe) 8px 16px);
+  border-color: var(--buffered-line);
+  border-width: 2px;
+}
+
+.chunk-tile.state-delivered .tile-inner {
+  color: var(--delivered);
+  background: var(--delivered-bg);
+  border-color: var(--delivered-line);
+}
+
+.chunk-tile.state-lost .tile-inner,
+.chunk-tile.state-corrupt .tile-inner {
+  color: var(--lost);
+  background: var(--lost-bg);
+  border-color: var(--lost-line);
+  border-style: dashed;
+}
+
+.chunk-tile.state-retried .tile-inner {
+  color: var(--retried);
+  background: var(--retried-bg);
+  border-color: var(--retried-line);
+  border-style: dotted;
+  border-width: 2px;
+}
+
+.chunk-tile.is-current .tile-inner {
+  box-shadow: 0 0 0 2px #fffdf5, 0 0 0 4px rgba(19, 34, 44, 0.56);
+}
+
+.chunk-gap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 74px;
+  padding: 5px 4px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--muted);
+  list-style: none;
+}
+
+.gap-dots {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.gap-range {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.chunk-gap.is-delivered {
+  color: var(--delivered);
+  border-color: var(--delivered-line);
+  background: var(--delivered-bg);
+}
+
+.chunk-empty {
+  grid-column: 1 / -1;
+  padding: 24px 12px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  text-align: center;
+  list-style: none;
+}
+
+/* EAQ window */
+
+.eaq-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 13px 16px 6px;
+  color: #5d78a0;
+  font-size: 0.63rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 1.35;
+}
+
+.eaq-slots {
+  counter-reset: eaq-slot;
+  list-style: none;
+  margin: 0 16px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.eaq-slot {
+  counter-increment: eaq-slot;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  list-style: none;
+}
+
+.eaq-slot::before {
+  content: counter(eaq-slot);
+  display: block;
+  color: #6b83a5;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+}
+
+.eaq-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 92px;
+  padding: 12px 4px 7px;
+  border: 1.5px solid;
+  border-radius: 11px;
+  text-align: center;
+}
+
+.eaq-icon {
+  display: inline-flex;
+}
+
+.eaq-icon .glyph {
+  width: 18px;
+  height: 18px;
+}
+
+.eaq-seq {
+  font-family: var(--font-mono);
+  font-size: 1.22rem;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.eaq-attempt {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  opacity: 0.86;
+}
+
+.eaq-flag {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: #7c2d12;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+}
+
+.eaq-item.state-idle {
+  color: var(--idle);
+  background: var(--idle-bg);
+  border-color: var(--idle-line);
+  border-style: dashed;
+}
+
+.eaq-item.state-requested {
+  color: var(--requested);
+  background: var(--requested-bg);
+  border-color: var(--requested-line);
+}
+
+.eaq-item.state-buffered {
+  color: var(--buffered);
+  background: repeating-linear-gradient(135deg, #fff3c4 0 8px, var(--buffered-stripe) 8px 16px);
+  border-color: var(--buffered-line);
+}
+
+.eaq-item.state-delivered {
+  color: var(--delivered);
+  background: var(--delivered-bg);
+  border-color: var(--delivered-line);
+}
+
+.eaq-item.state-lost,
+.eaq-item.state-corrupt {
+  color: var(--lost);
+  background: var(--lost-bg);
+  border-color: var(--lost-line);
+  border-style: dashed;
+}
+
+.eaq-item.state-retried {
+  color: var(--retried);
+  background: var(--retried-bg);
+  border-color: var(--retried-line);
+  border-style: dotted;
+  border-width: 2px;
+}
+
+.eaq-item.is-flagged::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 1.5px dashed var(--retried-line);
+  border-radius: 13px;
+  pointer-events: none;
+}
+
+.eaq-item.is-current {
+  z-index: 2;
+  box-shadow: 0 0 0 2px #f8fbff, 0 0 0 4px rgba(19, 34, 44, 0.56);
+}
+
+.eaq-item.is-new {
+  animation: none;
+}
+
+.eaq-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 92px;
+  padding: 6px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.62);
+  color: #8296a4;
+  font-size: 0.68rem;
+  line-height: 1.3;
+}
+
+.eaq-note {
+  margin: 12px 16px 16px;
+  min-height: calc(2 * 1.42em + 18px);
+  padding: 8px 10px;
+  border: 1px solid #d4e0ef;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.42;
+}
+
+.eaq-note.is-movement {
+  border-color: #edc393;
+  background: #fff4e5;
+  color: #853a08;
+  font-weight: 700;
+}
+
+/* State legend */
+
+.state-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f6fafb;
+}
+
+.legend-title {
+  flex: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.legend-list {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 16px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 120px;
+}
+
+.lg-tile {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lg-tile svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lg-tile.state-idle {
+  color: var(--idle);
+  background: var(--idle-bg);
+  border-color: var(--idle-line);
+  border-style: dashed;
+}
+
+.lg-tile.state-requested {
+  color: var(--requested);
+  background: var(--requested-bg);
+  border-color: var(--requested-line);
+}
+
+.lg-tile.state-buffered {
+  color: var(--buffered);
+  background: repeating-linear-gradient(135deg, #fff3c4 0 5px, var(--buffered-stripe) 5px 10px);
+  border-color: var(--buffered-line);
+}
+
+.lg-tile.state-delivered {
+  color: var(--delivered);
+  background: var(--delivered-bg);
+  border-color: var(--delivered-line);
+}
+
+.lg-tile.state-lost {
+  color: var(--lost);
+  background: var(--lost-bg);
+  border-color: var(--lost-line);
+  border-style: dashed;
+}
+
+.lg-tile.state-retried {
+  color: var(--retried);
+  background: var(--retried-bg);
+  border-color: var(--retried-line);
+  border-style: dotted;
+}
+
+.legend-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.24;
+  min-width: 0;
+}
+
+.legend-copy strong {
+  color: var(--ink);
+  font-size: 0.73rem;
+  font-weight: 800;
+}
+
+.legend-copy small {
+  color: var(--muted);
+  font-size: 0.67rem;
+}
+
+/* ------------------------------------------------------------------
+ * Scenario + run deck
+ * ------------------------------------------------------------------ */
+
+.deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.95fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.scene-panel,
+.run-panel {
+  padding-bottom: 18px;
+}
+
+.scene-list {
+  margin: 12px 20px 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.scene-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  padding: 10px 11px;
+  border: 1.5px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--panel);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.scene-option.is-wide {
+  grid-column: 1 / -1;
+}
+
+.scene-option:hover {
+  border-color: #a4bac4;
+  background: #f8fbfc;
+}
+
+.scene-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scene-indicator {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scene-indicator::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: scale(0);
+  transition: transform 0.15s ease;
+}
+
+.scene-option input:checked + .scene-indicator {
+  border-color: var(--accent);
+}
+
+.scene-option input:checked + .scene-indicator::after {
+  transform: scale(1);
+}
+
+.scene-option:has(input:checked) {
+  border-color: #5b9fa2;
+  background: linear-gradient(180deg, #eef9f8 0%, #f7fcfc 100%);
+  box-shadow: 0 0 0 1px #5b9fa2;
+}
+
+.scene-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.scene-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.scene-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.scene-code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #eaf1f4;
+  color: var(--muted);
+  font-size: 0.63rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.scene-desc {
+  color: var(--muted);
+  font-size: 0.73rem;
+  line-height: 1.42;
+}
+
+.scene-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--lost);
+  font-size: 0.85rem;
+}
+
+/* Run controls */
+
+.file-field {
+  margin: 14px 20px 0;
+  padding: 12px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel-soft);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.file-field.is-dragging {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.field-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+
+.optional {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.file-input {
+  width: 100%;
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.file-input::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.file-input::file-selector-button:hover {
+  border-color: #86aab1;
+  background: #eef7f6;
+}
+
+.field-hint {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 0.73rem;
+  line-height: 1.45;
+}
+
+.file-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #ffffff;
+  font-size: 0.73rem;
+}
+
+.file-chosen-name {
+  color: var(--ink);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.file-chosen-size {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+
+.text-button {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 0.73rem;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.run-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% - 40px);
+  min-height: 46px;
+  margin: 14px 20px 0;
+  padding: 8px 16px;
+  border: 1px solid var(--accent-strong);
+  border-radius: 10px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 0.93rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(7, 83, 88, 0.35);
+  transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+}
+
+.run-button:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+
+.run-button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(7, 83, 88, 0.35);
+}
+
+.run-button:disabled {
+  border-color: #97adb4;
+  background: #a9bec4;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.run-progress {
+  margin: 14px 20px 0;
+  padding: 10px 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: var(--panel-soft);
+}
+
+.progress-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.status-readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.status-pip {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.run-progress[data-status="queued"] .status-pip,
+.run-progress[data-status="preparing"] .status-pip {
+  background: #b45309;
+}
+
+.run-progress[data-status="running"] .status-pip {
+  background: var(--requested-line);
+  animation: pip-pulse 1s ease-in-out infinite;
+}
+
+.run-progress[data-status="succeeded"] .status-pip {
+  background: var(--delivered-line);
+}
+
+.run-progress[data-status="failed"] .status-pip {
+  background: var(--lost-line);
+}
+
+.progress-count {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: #dbe5ea;
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), #2b8d93);
+  transition: width 0.3s ease;
+}
+
+.spec-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin: 14px 20px 0;
+}
+
+.spec-item {
+  min-width: 0;
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.spec-item dt {
+  color: var(--muted);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.28;
+  text-transform: uppercase;
+}
+
+.spec-item dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------
+ * Console
+ * ------------------------------------------------------------------ */
+
+.console-panel {
+  overflow: hidden;
+}
+
+.console-head {
+  align-items: flex-start;
+  padding-bottom: 12px;
+}
+
+.console-state {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-soft);
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 800;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.console-panel.is-running .console-state {
+  border-color: #a7c1ef;
+  background: var(--requested-bg);
+  color: #1e40af;
+}
+
+.console-panel.is-succeeded .console-state {
+  border-color: #92d2a9;
+  background: var(--delivered-bg);
+  color: var(--delivered);
+}
+
+.console-panel.is-failed .console-state {
+  border-color: #e4a29e;
+  background: var(--lost-bg);
+  color: #991b1b;
+}
+
+.console {
+  max-height: 300px;
+  margin: 0;
+  padding: 13px 20px 17px;
+  border-top: 1px solid #22343d;
+  background: #0e1a21;
+  color: #d5e6ea;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.55;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.console:empty::before {
+  content: "Waiting for run output…";
+  color: #77909c;
+}
+
+/* ------------------------------------------------------------------
+ * Results
+ * ------------------------------------------------------------------ */
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.results-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 6px 4px 0;
+}
+
+.results-head h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.download-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.4;
+  text-decoration: none;
+  box-shadow: 0 1px 0 rgba(16, 35, 47, 0.05);
+}
+
+.download-link::before {
+  content: "↓";
+  font-family: var(--font-mono);
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.download-link:hover {
+  border-color: #7da4ab;
+  background: #f3f9f9;
+  color: var(--accent-strong);
+}
+
+.readout {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.readout-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
+}
+
+.readout-item:first-child {
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+}
+
+.readout-label {
+  color: var(--muted);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.32;
+  text-transform: uppercase;
+}
+
+.readout-value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 1.28rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.readout-value small {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.table-panel {
+  overflow: hidden;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  padding-top: 10px;
+}
+
+.result-table {
+  width: 100%;
+  min-width: 1040px;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.result-table th {
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #f6fafb;
+  color: var(--muted);
+  font-size: 0.61rem;
+  font-weight: 800;
+  letter-spacing: 0.055em;
+  line-height: 1.28;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+.result-table th:last-child,
+.result-table td:last-child {
+  padding-right: 12px;
+}
+
+.result-table th:first-child,
+.result-table td:first-child {
+  padding-left: 16px;
+}
+
+.result-table th:nth-child(2),
+.result-table th:nth-child(3),
+.result-table th:nth-child(4),
+.result-table th:nth-child(5),
+.result-table th:nth-child(6),
+.result-table th:nth-child(7),
+.result-table th:nth-child(8),
+.result-table th:nth-child(9) {
+  text-align: right;
+}
+
+.result-table td {
+  padding: 10px 8px 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+}
+
+.result-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.result-table tbody tr:hover {
+  background: #f8fbfc;
+}
+
+.case-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 130px;
+}
+
+.case-cell strong {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+  line-height: 1.35;
+}
+
+.case-cell span {
+  color: var(--muted);
+  font-size: 0.69rem;
+  line-height: 1.35;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.time-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 88px;
+}
+
+.time-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.mini-bar {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: #e0e9ed;
+  overflow: hidden;
+}
+
+.mini-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #6ea7aa;
+}
+
+.drop-cell {
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.result-table td:nth-child(9) {
+  text-align: right;
+}
+
+.match-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1px solid #93d2a9;
+  border-radius: 999px;
+  background: #e9f8ee;
+  color: var(--delivered);
+  font-size: 0.67rem;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.match-badge.is-mismatch {
+  border-color: #e2a7a3;
+  background: #fee9e7;
+  color: #991b1b;
+}
+
+.file-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 108px;
+}
+
+.table-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 0.73rem;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.table-link:hover {
+  color: var(--accent-strong);
+}
+
+/* Raw trace */
+
+.trace-panel {
+  padding-bottom: 16px;
+}
+
+.trace-head {
+  align-items: flex-end;
+}
+
+.trace-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.trace-picker select {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.trace-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 20px 8px;
+  color: var(--muted);
+  font-size: 0.73rem;
+  line-height: 1.4;
+}
+
+.trace-meta strong {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.trace-view {
+  max-height: 330px;
+  margin: 0 20px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfdfe;
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  line-height: 1.5;
+  overflow: auto;
+}
+
+.trace-line {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+  padding: 2px 8px 2px 9px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 3px;
+}
+
+.trace-line + .trace-line {
+  margin-top: 1px;
+}
+
+.trace-time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.trace-msg {
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.trace-snack {
+  border-left-color: var(--requested-line);
+  background: rgba(37, 99, 235, 0.04);
+}
+
+.trace-data {
+  border-left-color: var(--accent);
+  background: rgba(10, 107, 112, 0.04);
+}
+
+.trace-recv {
+  border-left-color: #0f8a63;
+  background: rgba(15, 138, 99, 0.045);
+}
+
+.trace-watch {
+  border-left-color: #b45309;
+  background: rgba(180, 83, 9, 0.065);
+}
+
+.trace-retry {
+  border-left-color: var(--retried-line);
+  background: rgba(234, 88, 12, 0.065);
+}
+
+.trace-drop,
+.trace-corrupt {
+  border-left-color: var(--lost-line);
+  background: rgba(220, 38, 38, 0.065);
+}
+
+.trace-drop .trace-msg,
+.trace-corrupt .trace-msg {
+  color: #8f1d1d;
+}
+
+.trace-dupe {
+  border-left-color: #d98b16;
+  background: rgba(245, 158, 11, 0.075);
+}
+
+.trace-deliver {
+  border-left-color: var(--delivered-line);
+  background: rgba(22, 163, 74, 0.055);
+}
+
+.trace-complete {
+  border-left-color: var(--ink);
+  background: #edf4f6;
+  font-weight: 700;
+}
+
+.trace-empty {
+  padding: 16px;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+/* Toast */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 100;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 0.82rem;
+  line-height: 1.42;
+  box-shadow: 0 14px 34px -12px rgba(9, 28, 38, 0.55);
+  transform: translateX(-50%);
+}
+
+/* ------------------------------------------------------------------
+ * Animations
+ * ------------------------------------------------------------------ */
+
+@keyframes pip-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes lane-flow {
+  from { background-position: 0 0; }
+  to { background-position: 16px 0; }
+}
+
+/* ------------------------------------------------------------------
+ * Responsive
+ * ------------------------------------------------------------------ */
+
+@media (max-width: 1020px) {
+  .receiver-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .buffer-card,
+  .eaq-card {
+    min-height: 0;
+  }
+
+  .deck {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .readout {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .event-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .transport {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "sender receiver"
+      "lanes lanes";
+    gap: 9px;
+  }
+
+  .node {
+    padding: 9px 9px 7px;
+    gap: 5px 7px;
+  }
+
+  .node-badge {
+    width: 26px;
+    height: 26px;
+    font-size: 0.72rem;
+  }
+
+  .node-addr {
+    font-size: 0.72rem;
+  }
+
+  .node-note {
+    font-size: 0.66rem;
+  }
+
+  .node-activity {
+    font-size: 0.64rem;
+  }
+
+  .lane {
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .packet-chip {
+    gap: 2px;
+    padding: 0 4px;
+  }
+
+  .packet-chip .chip-extra {
+    display: none;
+  }
+
+  .source-wrap {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  .connection {
+    padding: 4px 10px;
+    font-size: 0.7rem;
+  }
+
+  .page {
+    width: calc(100% - 24px);
+    padding: 14px 0 56px;
+    gap: 16px;
+  }
+
+  .viz-panel {
+    padding: 16px 12px 13px;
+  }
+
+  .viz-panel::before {
+    left: 12px;
+    right: 12px;
+  }
+
+  .replay {
+    margin-bottom: 9px;
+  }
+
+  .event-bar {
+    margin-bottom: 10px;
+    padding: 8px 10px;
+  }
+
+  .event-raw {
+    width: 100%;
+  }
+
+  .card-head {
+    padding: 13px 12px 0;
+    gap: 7px 8px;
+  }
+
+  .buffer-summary {
+    margin: 11px 12px 0;
+  }
+
+  .chunk-grid {
+    margin: 12px 12px 13px;
+    grid-template-columns: repeat(auto-fill, minmax(59px, 1fr));
+    gap: 6px;
+  }
+
+  .tile-inner {
+    min-height: 68px;
+    padding: 6px 6px 5px;
+  }
+
+  .chunk-gap {
+    min-height: 68px;
+  }
+
+  .eaq-axis {
+    margin: 11px 12px 5px;
+  }
+
+  .eaq-slots {
+    margin: 0 12px;
+    gap: 5px;
+  }
+
+  .eaq-item,
+  .eaq-empty {
+    min-height: 88px;
+  }
+
+  .eaq-note {
+    margin: 10px 12px 13px;
+  }
+
+  .state-legend {
+    padding: 10px 11px;
+    gap: 7px 12px;
+  }
+
+  .legend-list {
+    gap: 7px 10px;
+  }
+
+  .legend-item {
+    min-width: 108px;
+  }
+
+  .panel-head {
+    padding: 15px 14px 0;
+  }
+
+  .scene-list {
+    margin: 12px 14px 0;
+  }
+
+  .file-field,
+  .run-progress {
+    margin-left: 14px;
+    margin-right: 14px;
+  }
+
+  .run-button {
+    width: calc(100% - 28px);
+    margin-left: 14px;
+    margin-right: 14px;
+  }
+
+  .spec-grid {
+    margin-left: 14px;
+    margin-right: 14px;
+  }
+
+  .console {
+    padding: 12px 14px 16px;
+  }
+
+  .results-head {
+    padding: 4px 2px 0;
+  }
+
+  .readout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .result-actions {
+    width: 100%;
+  }
+
+  .trace-view {
+    margin: 0 12px;
+  }
+
+  .trace-meta {
+    margin-left: 12px;
+    margin-right: 12px;
+  }
+
+  .trace-line {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 6px;
+    padding: 2px 6px 2px 7px;
+  }
+
+  .table-panel .panel-head {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .event-main {
+    grid-template-columns: auto auto;
+    align-items: start;
+    column-gap: 8px;
+    row-gap: 3px;
+  }
+
+  .event-title {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 520px) {
+  .scene-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spec-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .replay {
+    align-items: stretch;
+  }
+
+  .replay-controls {
+    width: 100%;
+  }
+
+  .speed-field {
+    margin-left: auto;
+  }
+
+  .scrub {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .ctl-btn {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .ctl-play {
+    flex: 0 0 7rem;
+    width: 7rem;
+    min-width: 7rem;
+    height: 44px;
+  }
+
+  .speed-field select {
+    height: 44px;
+  }
+
+  #viz-range {
+    height: 38px;
+  }
+
+  .legend-item {
+    min-width: calc(50% - 6px);
+  }
+
+  .legend-title {
+    width: 100%;
+  }
+
+  .eaq-item,
+  .eaq-empty {
+    min-height: 84px;
+  }
+
+  .eaq-seq {
+    font-size: 1.08rem;
+  }
+
+  .eaq-icon .glyph {
+    width: 16px;
+    height: 16px;
+  }
+
+  .tile-tag {
+    font-size: 0.51rem;
+  }
+
+  .tile-seq {
+    font-size: 0.98rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .event-title {
+    min-height: 4.26em;
+  }
+}
+
+@media (max-width: 380px) {
+  .eaq-slots {
+    gap: 4px;
+    margin-left: 10px;
+    margin-right: 10px;
+  }
+
+  .eaq-axis,
+  .eaq-note {
+    margin-left: 10px;
+    margin-right: 10px;
+  }
+
+  .eaq-item {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+
+  .eaq-attempt {
+    font-size: 0.55rem;
+  }
+
+  .eaq-flag {
+    top: 3px;
+    right: 2px;
+    font-size: 0.5rem;
+  }
+
+  .node-note {
+    display: none;
+  }
+
+  .node-activity {
+    height: 3.3em;
+    min-height: 3.3em;
+  }
+
+  .event-main {
+    gap: 2px 7px;
+  }
+
+  .event-title {
+    font-size: 0.82rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.viz-head { align-items: center; gap: 8px 14px; }
+.quick-links { display: flex; gap: 8px; margin-left: auto; order: 2; }
+.quick-links a { color: #075e61; border: 1px solid #a7cdcb; padding: 8px 12px; font-size: .85rem; font-weight: 700; border-radius: 9px; text-decoration: none; }
+.quick-links a:last-child, .quick-links a:hover { background: #08676b; color: white; border-color: #08676b; }
+#scenario, #run-button { scroll-margin-top: 16px; }
+#viz-source-note[hidden] { display: none; }
+@media (max-width: 640px) {
+  .viz-head h1 { font-size: 1.05rem; }
+  .quick-links { order: 0; gap: 4px; }
+  .quick-links a { padding: 8px; font-size: .78rem; }
+  .source-wrap { width: 100%; }
+}
+
+/* Receiver state variables (Table 1) */
+
+.rv-panel {
+  margin: 0 0 14px;
+  padding: 10px 12px 11px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 9px;
+  background: var(--panel-soft);
+}
+
+.rv-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.rv-title {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+}
+
+.rv-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--muted);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.rv-status[data-state="live"] {
+  border-color: #9ec9c6;
+  background: var(--accent-wash);
+  color: var(--accent-strong);
+}
+
+.rv-status[data-state="unavailable"] {
+  border-color: #e4c57f;
+  background: #fff8e6;
+  color: #92400e;
+}
+
+.rv-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(290px, 0.92fr);
+  gap: 8px 16px;
+  align-items: start;
+}
+
+.rv-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.rv-metric {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: #ffffff;
+}
+
+.rv-metric dt {
+  color: var(--muted);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+  line-height: 1.22;
+  text-transform: uppercase;
+}
+
+.rv-metric dd {
+  margin: 2px 0 0;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.rv-metric code {
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rv-eaq {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: #ffffff;
+}
+
+.rv-eaq-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.rv-eaq-table th {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line-soft);
+  background: #eef3f5;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 0.54rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  text-align: left;
+  vertical-align: bottom;
+}
+
+.rv-eaq-table th:nth-child(2),
+.rv-eaq-table td:nth-child(2),
+.rv-eaq-table th:nth-child(4),
+.rv-eaq-table td:nth-child(4) {
+  text-align: right;
+}
+
+.rv-eaq-table th:nth-child(3),
+.rv-eaq-table td:nth-child(3) {
+  text-align: center;
+}
+
+.rv-eaq-table td {
+  padding: 3px 6px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rv-eaq-table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.rv-eaq-rtx.is-on {
+  color: var(--retried);
+  font-weight: 800;
+}
+
+.rv-eaq-empty {
+  margin: 0;
+  padding: 8px 9px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 780px) {
+  .rv-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .rv-panel {
+    margin-bottom: 10px;
+    padding: 9px 9px 10px;
+  }
+
+  .rv-head {
+    margin-bottom: 6px;
+  }
+
+  .rv-title {
+    font-size: 0.8rem;
+  }
+
+  .rv-layout {
+    gap: 7px;
+  }
+
+  .rv-metric {
+    padding: 4px 6px;
+  }
+
+  .rv-metric dt {
+    font-size: 0.53rem;
+  }
+
+  .rv-metric code {
+    font-size: 0.78rem;
+  }
+
+  .rv-eaq-table {
+    font-size: 0.68rem;
+  }
+
+  .rv-eaq-table th {
+    padding: 3px 4px;
+    font-size: 0.5rem;
+  }
+
+  .rv-eaq-table td {
+    padding: 3px 4px;
+  }
+}
+
+@media (max-width: 380px) {
+  .rv-metrics {
+    gap: 4px;
+  }
+
+  .rv-metric {
+    padding: 4px 5px;
+  }
+}
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#viz-panel">Skip to protocol replay</a>
+
+  <main class="page">
+    <section class="viz-panel panel" id="viz-panel" aria-labelledby="viz-title">
+      <div class="viz-head">
+        <h1 id="viz-title">Receiver state</h1>
+        <nav class="quick-links" aria-label="Simulation controls"><a href="#scenario">Scenario</a><a href="#run-button">Run ↓</a></nav>
+        <div class="source-wrap">
+          <span class="source-badge" id="viz-source" data-kind="preview">Preview · data-loss</span>
+          <span class="source-note" hidden id="viz-source-note">Built-in results-state/data-loss.trace · event 0</span>
+        </div>
+      </div>
+
+      <div class="transport" id="topology" role="group" aria-label="Sender on the left, receiver on the right. DATA travels left to right. SNACK travels right to left.">
+        <article class="node node-sender" id="node-sender">
+          <div class="node-badge" aria-hidden="true">S</div>
+          <div class="node-body">
+            <span class="node-role">Sender</span>
+            <code class="node-addr" id="sender-addr">10.1.1.1:9000</code>
+          </div>
+          <span class="node-activity" id="sender-activity" aria-hidden="true"></span>
+        </article>
+
+        <div class="lanes" aria-hidden="true">
+          <div class="lane lane-data">
+            <span class="lane-name">DATA <span class="lane-arrow">→</span></span>
+            <div class="lane-track" id="lane-data-track"></div>
+          </div>
+          <div class="lane lane-snack">
+            <span class="lane-name"><span class="lane-arrow">←</span> SNACK</span>
+            <div class="lane-track" id="lane-snack-track"></div>
+          </div>
+          <div class="link-meta">
+            <span id="link-rate">5 Mbps</span>
+            <span class="meta-dot">·</span>
+            <span id="link-delay">2 ms</span>
+            <span class="meta-dot">·</span>
+            <span>one UDP flow</span>
+          </div>
+        </div>
+
+        <article class="node node-receiver" id="node-receiver">
+          <div class="node-badge" aria-hidden="true">R</div>
+          <div class="node-body">
+            <span class="node-role">Receiver</span>
+            <code class="node-addr" id="receiver-addr">10.1.1.2:9001</code>
+          </div>
+          <span class="node-activity" id="receiver-activity" aria-hidden="true"></span>
+        </article>
+      </div>
+
+      <div class="replay" aria-label="Trace replay controls">
+        <div class="replay-controls" role="group" aria-label="Playback">
+          <button type="button" class="ctl-btn" id="viz-restart" aria-label="Stop and reset trace" title="Stop and reset">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="fill-glyph" x="5.5" y="5.5" width="13" height="13" rx="1.5"/></svg>
+          </button>
+          <button type="button" class="ctl-btn" id="viz-prev" aria-label="Step back one event" title="Step back">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 9 12l9 6z"/><path d="M6 6v12"/></svg>
+          </button>
+          <button type="button" class="ctl-btn ctl-play" id="viz-play" aria-label="Play trace" title="Play">
+            <span class="ctl-icon" id="viz-play-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="fill-glyph" d="M8 5.5v13l11-6.5z"/></svg>
+            </span>
+            <span id="viz-play-label">Play</span>
+          </button>
+          <button type="button" class="ctl-btn" id="viz-next" aria-label="Step forward one event" title="Step forward">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l9 6-9 6z"/><path d="M18 6v12"/></svg>
+          </button>
+          <label class="speed-field" for="viz-speed">
+            <span class="sr-only">Playback speed</span>
+            <select id="viz-speed" title="Playback speed">
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+          </label>
+        </div>
+        <div class="scrub">
+          <label class="sr-only" for="viz-range">Trace replay position</label>
+          <input type="range" id="viz-range" min="0" max="0" step="1" value="0">
+        </div>
+      </div>
+
+      <div class="event-bar">
+        <div class="event-main">
+          <span class="event-index" id="viz-event-index">Loading preview…</span>
+          <span class="event-time" id="viz-event-time">—</span>
+          <span class="event-title" id="viz-event-text" aria-live="polite">Loading the built-in data-loss trace…</span>
+        </div>
+        <code class="event-raw" id="viz-event-raw" title="Raw trace event">—</code>
+      </div>
+
+      <section class="rv-panel" id="receiver-vars" aria-labelledby="rv-title">
+        <div class="rv-head">
+          <h2 class="rv-title" id="rv-title">Receiver state variables</h2>
+          <span class="rv-status" id="rv-status" data-state="empty">Start</span>
+        </div>
+        <div class="rv-layout">
+          <dl class="rv-metrics" aria-label="Connection state variables and timers">
+            <div class="rv-metric" data-var="una" title="RCV.UNA: left edge of the receiver's expected responses in the EAQ; advances when a SNACK is retransmitted.">
+              <dt>RCV.UNA</dt><dd><code id="rv-una">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="nxt" title="RCV.NXT: next sequence number not yet requested.">
+              <dt>RCV.NXT</dt><dd><code id="rv-nxt">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="ack" title="RCV.ACK: inclusive byte offset of the last byte delivered to the application in order; null before delivery.">
+              <dt>RCV.ACK</dt><dd><code id="rv-ack">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="end" title="RCV.END: right edge of the EAQ list; null when the EAQ is empty.">
+              <dt>RCV.END</dt><dd><code id="rv-end">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="rto_ms" title="RTO: adaptive retransmission timeout; starts from the configured Initial RTO.">
+              <dt>Adaptive RTO (ms)</dt><dd><code id="rv-rto">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="srtt_ms" title="SRTT: smoothed round-trip time estimate of the receiver's SNACKs; null until measured.">
+              <dt>SRTT (ms)</dt><dd><code id="rv-srtt">—</code></dd>
+            </div>
+            <div class="rv-metric" data-var="freed" title="Freed chunks: number of sender chunks released after RCV.ACK discard notifications.">
+              <dt>Freed chunks</dt><dd><code id="rv-freed">—</code></dd>
+            </div>
+          </dl>
+          <div class="rv-eaq">
+            <table class="rv-eaq-table" aria-label="Receiver EAQ entries, ordered oldest to newest">
+              <thead>
+                <tr>
+                  <th scope="col" title="SNACK.SEQ: sequence number of the data packet this SNACK requests.">SNACK.SEQ</th>
+                  <th scope="col" title="SNACK.TS: SNACK (re)transmission timestamp in milliseconds, relative to the trace.">SNACK.TS (ms)</th>
+                  <th scope="col" title="SNACK.RTX: true marks SNACK.SEQ for retransmission and prioritizes it over RCV.NXT.">SNACK.RTX</th>
+                  <th scope="col" title="SNACK.OOO: out-of-order arrivals observed after this SNACK was sent; reset on (re)transmission.">SNACK.OOO</th>
+                </tr>
+              </thead>
+              <tbody id="rv-eaq-body"></tbody>
+            </table>
+            <p class="rv-eaq-empty" id="rv-eaq-empty">—</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="receiver-grid">
+        <section class="buffer-card" id="buffer-card" aria-labelledby="buffer-title">
+          <div class="card-head">
+            <div>
+              <div class="card-title-row">
+                <h3 id="buffer-title">Reassembly buffer</h3>
+                <span class="buffer-count" id="buffer-count" data-state="idle">Empty</span>
+              </div>
+              <p class="card-note">Received and CRC-valid, not yet delivered.</p>
+            </div>
+            <div class="info-wrap" id="crc-info">
+              <button type="button" class="info-btn" id="crc-info-btn" aria-expanded="false" aria-controls="crc-tooltip" aria-describedby="crc-tooltip">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.4" r=".9" class="fill-glyph"/></svg>
+                <span>CRC vs. delivery</span>
+              </button>
+              <div class="tooltip" id="crc-tooltip" role="tooltip">
+                <strong>CRC32 decides acceptance. Order decides delivery.</strong>
+                <p>A DATA packet that passes CRC enters this buffer immediately, even when earlier chunks are missing. It reaches the file only once every lower-numbered chunk has arrived, in order. A packet that fails CRC is discarded before it changes any state.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="buffer-summary">
+            <div class="buffer-summary-main">
+              <span class="summary-label">Buffered IDs</span>
+              <span class="summary-ids" id="buffer-ids">—</span>
+            </div>
+            <div class="buffer-metrics">
+              <span><strong id="buffer-delivered">0</strong> delivered</span>
+              <span>next: <strong id="buffer-next">—</strong></span>
+              <span><strong id="buffer-total">—</strong> chunks</span>
+            </div>
+            <div class="delivery-progress" aria-hidden="true"><span id="delivery-fill"></span></div>
+          </div>
+
+          <ol class="chunk-grid" id="chunk-grid" aria-label="Chunk states, in file order"></ol>
+        </section>
+
+        <section class="eaq-card" aria-labelledby="eaq-title">
+          <div class="card-head">
+            <div>
+              <div class="card-title-row">
+                <h3 id="eaq-title">Pending EAQ</h3>
+                <span class="count-pill" id="eaq-count" data-state="idle">0 / 4</span>
+              </div>
+              <p class="card-note">Sliding window · 4 slots</p>
+            </div>
+          </div>
+
+          <div class="eaq-axis" aria-hidden="true"><span>oldest</span><span>newest · tail</span></div>
+          <ol class="eaq-slots" id="eaq-slots" aria-label="Pending EAQ: four request slots, oldest first"></ol>
+          <p class="eaq-note" id="eaq-note">Oldest at left. Retries re-enter at the tail.</p>
+        </section>
+      </div>
+
+      <div class="state-legend" aria-label="Chunk state legend">
+        <h3 class="legend-title">Chunk states</h3>
+        <ul class="legend-list">
+          <li class="legend-item">
+            <span class="lg-tile state-idle" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="8" stroke-dasharray="2.5 3.5"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Idle</strong><small>not requested</small></span>
+          </li>
+          <li class="legend-item">
+            <span class="lg-tile state-requested" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h12"/><path d="m13 7 5 5-5 5"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Requested</strong><small>SNACK pending</small></span>
+          </li>
+          <li class="legend-item">
+            <span class="lg-tile state-buffered" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M4 13l2-7h12l2 7v6H4z"/><path d="M4 13h5l1.5 3h3L15 13h5"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Buffered</strong><small>held for order</small></span>
+          </li>
+          <li class="legend-item">
+            <span class="lg-tile state-delivered" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="8"/><path d="m8.5 12.3 2.5 2.5 4.7-5.1"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Delivered</strong><small>written in order</small></span>
+          </li>
+          <li class="legend-item">
+            <span class="lg-tile state-lost" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="8"/><path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Lost / corrupt</strong><small>dropped or failed CRC</small></span>
+          </li>
+          <li class="legend-item">
+            <span class="lg-tile state-retried" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M19 12a7 7 0 0 1-12.4 4.4"/><path d="M5 12a7 7 0 0 1 12.4-4.4"/><path d="M17.2 4.3v3.5h-3.5"/><path d="M6.8 19.7v-3.5h3.5"/></svg>
+            </span>
+            <span class="legend-copy"><strong>Retried</strong><small>re-requested</small></span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="deck" id="scenario">
+      <section class="panel scene-panel" aria-labelledby="scene-title">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Step 1</p>
+            <h2 id="scene-title">Scenario</h2>
+          </div>
+        </div>
+        <fieldset class="scene-list" id="scene-list">
+          <legend class="sr-only">Choose a scenario</legend>
+        </fieldset>
+      </section>
+
+      <section class="panel run-panel" aria-labelledby="run-title">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Step 2</p>
+            <h2 id="run-title">Simulation</h2>
+          </div>
+      <div class="connection" id="connection" role="status" aria-live="polite">
+        <span class="connection-dot" aria-hidden="true"></span>
+        <span id="connection-text">Connecting to server…</span>
+      </div>
+        </div>
+
+        <div class="file-field" id="file-field">
+          <label class="field-label" for="file-input">Input file <span class="optional">optional</span></label>
+          <input class="file-input" id="file-input" type="file">
+          <p class="field-hint">Default: built-in sample.<span id="file-limit"></span></p>
+          <div class="file-chosen" id="file-chosen" hidden>
+            <span class="file-chosen-name" id="file-chosen-name"></span>
+            <span class="file-chosen-size" id="file-chosen-size"></span>
+            <button class="text-button" id="file-clear" type="button">Remove file</button>
+          </div>
+        </div>
+
+        <button class="run-button" id="run-button" type="button" disabled>Run simulation</button>
+
+        <div class="run-progress" id="run-progress" data-status="idle" aria-live="polite">
+          <div class="progress-copy">
+            <span class="status-readout">
+              <span class="status-pip" aria-hidden="true"></span>
+              <span id="status-text">Ready</span>
+            </span>
+            <span class="progress-count" id="progress-count">0 / 0</span>
+          </div>
+          <div class="progress-track" id="progress-track" role="progressbar" aria-label="Scenario progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <dl class="spec-grid" id="spec-grid"></dl>
+      </section>
+    </div>
+
+    <section class="panel console-panel" id="console-panel" aria-labelledby="console-title" hidden>
+      <div class="panel-head console-head">
+        <div>
+          <p class="eyebrow">Output</p>
+          <h2 id="console-title">Simulation log</h2>
+        </div>
+        <span class="console-state" id="console-state">Waiting</span>
+      </div>
+      <pre class="console" id="console" tabindex="0" aria-label="Simulation run output"></pre>
+    </section>
+
+    <section class="results" id="results" aria-labelledby="results-title" hidden>
+      <div class="results-head">
+        <div>
+          <p class="eyebrow">Step 3</p>
+          <h2 id="results-title">Results</h2>
+          <p id="results-subtitle" class="head-note">Run results</p>
+        </div>
+        <div class="result-actions" id="result-actions"></div>
+      </div>
+
+      <div class="readout" id="readout" role="list"></div>
+
+      <section class="panel table-panel" aria-labelledby="table-title">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Summary</p>
+            <h2 id="table-title">Per scenario</h2>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="result-table">
+            <thead>
+              <tr>
+                <th scope="col">Scenario</th>
+                <th scope="col">Time (ms)</th>
+                <th scope="col">Order retries</th>
+                <th scope="col">Timeout retries</th>
+                <th scope="col">Total retries</th>
+                <th scope="col">Duplicates ignored</th>
+                <th scope="col">Corrupted ignored</th>
+                <th scope="col">Device drops</th>
+                <th scope="col">Match</th>
+                <th scope="col">Files</th>
+              </tr>
+            </thead>
+            <tbody id="result-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel trace-panel" id="trace-panel" aria-labelledby="trace-title">
+        <div class="panel-head trace-head">
+          <div>
+            <p class="eyebrow">Trace log</p>
+            <h2 id="trace-title">Raw trace</h2>
+          </div>
+          <label class="trace-picker" for="trace-select">
+            <span>Scenario</span>
+            <select id="trace-select"></select>
+          </label>
+        </div>
+        <div class="trace-meta" id="trace-meta"></div>
+        <div class="trace-view" id="trace-view" tabindex="0" aria-label="Raw event trace for the selected scenario"></div>
+      </section>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="alert" hidden></div>
+<script>(() => {
+  "use strict";
+
+  const CASE_COPY = {
+    all: {
+      title: "All scenarios",
+      description: "Run every case in sequence, with one result per case.",
+    },
+    "no-loss": {
+      title: "No loss",
+      description: "Clean path: every chunk arrives on the first attempt.",
+    },
+    "data-loss": {
+      title: "Data loss",
+      description: "First DATA for chunk 0 is dropped; gap evidence triggers an order retry.",
+    },
+    "retransmission-loss": {
+      title: "Retransmission loss",
+      description: "First two DATA replies for chunk 0 are dropped; a second retry fires at the recovery threshold.",
+    },
+    "request-loss": {
+      title: "Request loss",
+      description: "First SNACK for chunk 0 drops before the sender sees it; the missing reply triggers recovery.",
+    },
+    "tail-loss": {
+      title: "Tail loss",
+      description: "First DATA for the last chunk is dropped; the EAQ-head timer recovers it.",
+    },
+    "duplicate-data": {
+      title: "Duplicate data",
+      description: "A second copy of DATA for chunk 1 is sent and discarded by the receiver.",
+    },
+    "corrupt-data": {
+      title: "Data corruption",
+      description: "One bit of the first DATA for chunk 0 flips; CRC32 rejects it, then gap evidence retries it.",
+    },
+    "corrupt-request": {
+      title: "Request corruption",
+      description: "One bit of the first SNACK for chunk 0 flips; the sender ignores it, then gap evidence retries it.",
+    },
+  };
+
+  const EAQ_WINDOW = 4;
+  const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+  const REPLAY = {
+    lead: 450,
+    eventGap: 340,
+    burstGap: 150,
+    traceScale: 130,
+    maxTraceGap: 1400,
+    stepEpsilon: 60,
+    endDwell: 800,
+    snackFlight: 800,
+    dataFlight: 1000,
+    failFlight: 900,
+    recvDwell: 1450,
+    transferMs: 700,
+    eaqMoveMs: 700,
+    fadeMs: 70,
+    maxFlights: 28,
+    maxTransfers: 4,
+  };
+  const CHIP_ROW_PITCH = 20;
+
+  // Exact built-in preview trace from results-state/data-loss.trace, including
+  // every receiver state snapshot produced by the bundled simulation.
+  const PREVIEW_TRACE = `  0.000000 ms  send SNACK seq=0 attempt=1 | state={"una":0,"nxt":1,"ack":null,"end":0,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":null,"freed":0}
+  0.000000 ms  send SNACK seq=1 attempt=1 | state={"una":0,"nxt":2,"ack":null,"end":1,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":1,"ts_ms":0.0,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":null,"freed":0}
+  0.000000 ms  send SNACK seq=2 attempt=1 | state={"una":0,"nxt":3,"ack":null,"end":2,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":1,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":2,"ts_ms":0.0,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":null,"freed":0}
+  0.000000 ms  send SNACK seq=3 attempt=1 | state={"una":0,"nxt":4,"ack":null,"end":3,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":1,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":2,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":3,"ts_ms":0.0,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":null,"freed":0}
+  2.081600 ms  send DATA seq=0 attempt=1 [drop at peer device] | state={"una":0,"nxt":4,"ack":null,"end":3,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":1,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":2,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":3,"ts_ms":0.0,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":null,"freed":0}
+  2.163200 ms  send DATA seq=1 attempt=1 | state={"una":0,"nxt":4,"ack":null,"end":3,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":1,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":2,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":3,"ts_ms":0.0,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":null,"freed":0}
+  2.244800 ms  send DATA seq=2 attempt=1 | state={"una":0,"nxt":4,"ack":null,"end":3,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":1,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":2,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":3,"ts_ms":0.0,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":null,"freed":0}
+  2.326400 ms  send DATA seq=3 attempt=1 | state={"una":0,"nxt":4,"ack":null,"end":3,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":1,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":2,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":3,"ts_ms":0.0,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":null,"freed":0}
+  7.521600 ms  receive DATA seq=1 attempt=1 rtt_ms=7.521600 | state={"una":0,"nxt":4,"ack":null,"end":3,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":1},{"seq":2,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":3,"ts_ms":0.0,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.5216,"freed":0}
+  7.521600 ms  send SNACK seq=4 attempt=1 | state={"una":0,"nxt":5,"ack":null,"end":4,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":1},{"seq":2,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":3,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.5216,"freed":0}
+  9.241600 ms  receive DATA seq=2 attempt=1 rtt_ms=9.241600 | state={"una":0,"nxt":5,"ack":null,"end":4,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":2},{"seq":3,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.7366,"freed":0}
+  9.241600 ms  send SNACK seq=5 attempt=1 | state={"una":0,"nxt":6,"ack":null,"end":5,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":2},{"seq":3,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0},{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.7366,"freed":0}
+  9.603200 ms  send DATA seq=4 attempt=1 | state={"una":0,"nxt":6,"ack":null,"end":5,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":false,"ooo":2},{"seq":3,"ts_ms":0.0,"rtx":false,"ooo":0},{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0},{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.7366,"freed":0}
+ 10.961600 ms  receive DATA seq=3 attempt=1 rtt_ms=10.961600 | state={"una":0,"nxt":6,"ack":null,"end":5,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":true,"ooo":3},{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0},{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":8.139725,"freed":0}
+ 10.961600 ms  EAQ gap seq=0 later_responses=3 threshold=3 state=OPEN | state={"una":0,"nxt":6,"ack":null,"end":5,"eaq":[{"seq":0,"ts_ms":0.0,"rtx":true,"ooo":3},{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0},{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":8.139725,"freed":0}
+ 10.961600 ms  retry order seq=0 attempt=2 | state={"una":4,"nxt":6,"ack":null,"end":0,"eaq":[{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0},{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0},{"seq":0,"ts_ms":10.9616,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":8.139725,"freed":0}
+ 10.961600 ms  send SNACK seq=0 attempt=2 | state={"una":4,"nxt":6,"ack":null,"end":0,"eaq":[{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0},{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0},{"seq":0,"ts_ms":10.9616,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":8.139725,"freed":0}
+ 10.961600 ms  send SNACK seq=6 attempt=1 | state={"una":4,"nxt":7,"ack":null,"end":6,"eaq":[{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0},{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0},{"seq":0,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":8.139725,"freed":0}
+ 11.323200 ms  send DATA seq=5 attempt=1 | state={"una":4,"nxt":7,"ack":null,"end":6,"eaq":[{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0},{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0},{"seq":0,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":8.139725,"freed":0}
+ 13.043200 ms  send DATA seq=0 attempt=2 | state={"una":4,"nxt":7,"ack":null,"end":6,"eaq":[{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0},{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0},{"seq":0,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":8.139725,"freed":0}
+ 13.124800 ms  send DATA seq=6 attempt=1 | state={"una":4,"nxt":7,"ack":null,"end":6,"eaq":[{"seq":4,"ts_ms":7.5216,"rtx":false,"ooo":0},{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0},{"seq":0,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":8.139725,"freed":0}
+ 13.323200 ms  receive DATA seq=4 attempt=1 rtt_ms=5.801600 | state={"una":5,"nxt":7,"ack":null,"end":6,"eaq":[{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0},{"seq":0,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.847459,"freed":0}
+ 13.323200 ms  send SNACK seq=7 attempt=1 | state={"una":5,"nxt":8,"ack":null,"end":7,"eaq":[{"seq":5,"ts_ms":9.2416,"rtx":false,"ooo":0},{"seq":0,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.847459,"freed":0}
+ 15.043200 ms  receive DATA seq=5 attempt=1 rtt_ms=5.801600 | state={"una":0,"nxt":8,"ack":null,"end":7,"eaq":[{"seq":0,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.591727,"freed":0}
+ 15.043200 ms  send SNACK seq=8 attempt=1 | state={"una":0,"nxt":9,"ack":null,"end":8,"eaq":[{"seq":0,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.591727,"freed":0}
+ 15.404800 ms  send DATA seq=7 attempt=1 | state={"una":0,"nxt":9,"ack":null,"end":8,"eaq":[{"seq":0,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.591727,"freed":0}
+ 16.763200 ms  receive DATA seq=0 attempt=2 rtt_ms=5.801600 | state={"una":6,"nxt":9,"ack":null,"end":8,"eaq":[{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.367961,"freed":0}
+ 16.763200 ms  deliver seq=0 | state={"una":6,"nxt":9,"ack":1023,"end":8,"eaq":[{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.367961,"freed":0}
+ 16.763200 ms  deliver seq=1 | state={"una":6,"nxt":9,"ack":2047,"end":8,"eaq":[{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.367961,"freed":0}
+ 16.763200 ms  deliver seq=2 | state={"una":6,"nxt":9,"ack":3071,"end":8,"eaq":[{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.367961,"freed":0}
+ 16.763200 ms  deliver seq=3 | state={"una":6,"nxt":9,"ack":4095,"end":8,"eaq":[{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.367961,"freed":0}
+ 16.763200 ms  deliver seq=4 | state={"una":6,"nxt":9,"ack":5119,"end":8,"eaq":[{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.367961,"freed":0}
+ 16.763200 ms  deliver seq=5 | state={"una":6,"nxt":9,"ack":6143,"end":8,"eaq":[{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.367961,"freed":0}
+ 16.763200 ms  send SNACK seq=9 attempt=1 | state={"una":6,"nxt":10,"ack":6143,"end":9,"eaq":[{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0},{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.367961,"freed":0}
+ 17.124800 ms  send DATA seq=8 attempt=1 | state={"una":6,"nxt":10,"ack":6143,"end":9,"eaq":[{"seq":6,"ts_ms":10.9616,"rtx":false,"ooo":0},{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0},{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.367961,"freed":0}
+ 18.483200 ms  receive DATA seq=6 attempt=1 rtt_ms=7.521600 | state={"una":7,"nxt":10,"ack":6143,"end":9,"eaq":[{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0},{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.387166,"freed":0}
+ 18.483200 ms  deliver seq=6 | state={"una":7,"nxt":10,"ack":7167,"end":9,"eaq":[{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0},{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.387166,"freed":0}
+ 18.483200 ms  send SNACK seq=10 attempt=1 | state={"una":7,"nxt":11,"ack":7167,"end":10,"eaq":[{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0},{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0},{"seq":10,"ts_ms":18.4832,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.387166,"freed":0}
+ 18.844800 ms  send DATA seq=9 attempt=1 | state={"una":7,"nxt":11,"ack":7167,"end":10,"eaq":[{"seq":7,"ts_ms":13.3232,"rtx":false,"ooo":0},{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0},{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0},{"seq":10,"ts_ms":18.4832,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.387166,"freed":6}
+ 20.203200 ms  receive DATA seq=7 attempt=1 rtt_ms=6.880000 | state={"una":8,"nxt":11,"ack":7167,"end":10,"eaq":[{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0},{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0},{"seq":10,"ts_ms":18.4832,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.32377,"freed":6}
+ 20.203200 ms  deliver seq=7 | state={"una":8,"nxt":11,"ack":8191,"end":10,"eaq":[{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0},{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0},{"seq":10,"ts_ms":18.4832,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.32377,"freed":6}
+ 20.203200 ms  send SNACK seq=11 attempt=1 | state={"una":8,"nxt":12,"ack":8191,"end":11,"eaq":[{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0},{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0},{"seq":10,"ts_ms":18.4832,"rtx":false,"ooo":0},{"seq":11,"ts_ms":20.2032,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.32377,"freed":6}
+ 20.564800 ms  send DATA seq=10 attempt=1 | state={"una":8,"nxt":12,"ack":8191,"end":11,"eaq":[{"seq":8,"ts_ms":15.0432,"rtx":false,"ooo":0},{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0},{"seq":10,"ts_ms":18.4832,"rtx":false,"ooo":0},{"seq":11,"ts_ms":20.2032,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.32377,"freed":7}
+ 21.923200 ms  receive DATA seq=8 attempt=1 rtt_ms=6.880000 | state={"una":9,"nxt":12,"ack":8191,"end":11,"eaq":[{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0},{"seq":10,"ts_ms":18.4832,"rtx":false,"ooo":0},{"seq":11,"ts_ms":20.2032,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.268299,"freed":7}
+ 21.923200 ms  deliver seq=8 | state={"una":9,"nxt":12,"ack":9215,"end":11,"eaq":[{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0},{"seq":10,"ts_ms":18.4832,"rtx":false,"ooo":0},{"seq":11,"ts_ms":20.2032,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.268299,"freed":7}
+ 22.284800 ms  send DATA seq=11 attempt=1 | state={"una":9,"nxt":12,"ack":9215,"end":11,"eaq":[{"seq":9,"ts_ms":16.7632,"rtx":false,"ooo":0},{"seq":10,"ts_ms":18.4832,"rtx":false,"ooo":0},{"seq":11,"ts_ms":20.2032,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.268299,"freed":8}
+ 23.643200 ms  receive DATA seq=9 attempt=1 rtt_ms=6.880000 | state={"una":10,"nxt":12,"ack":9215,"end":11,"eaq":[{"seq":10,"ts_ms":18.4832,"rtx":false,"ooo":0},{"seq":11,"ts_ms":20.2032,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.219762,"freed":8}
+ 23.643200 ms  deliver seq=9 | state={"una":10,"nxt":12,"ack":10239,"end":11,"eaq":[{"seq":10,"ts_ms":18.4832,"rtx":false,"ooo":0},{"seq":11,"ts_ms":20.2032,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.219762,"freed":8}
+ 25.363200 ms  receive DATA seq=10 attempt=1 rtt_ms=6.880000 | state={"una":11,"nxt":12,"ack":10239,"end":11,"eaq":[{"seq":11,"ts_ms":20.2032,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.177291,"freed":8}
+ 25.363200 ms  deliver seq=10 | state={"una":11,"nxt":12,"ack":11263,"end":11,"eaq":[{"seq":11,"ts_ms":20.2032,"rtx":false,"ooo":0}],"rto_ms":60.0,"srtt_ms":7.177291,"freed":8}
+ 26.212800 ms  receive DATA seq=11 attempt=1 rtt_ms=6.009600 | state={"una":null,"nxt":12,"ack":11263,"end":null,"eaq":[],"rto_ms":60.0,"srtt_ms":7.03133,"freed":8}
+ 26.212800 ms  deliver seq=11 | state={"una":null,"nxt":12,"ack":11743,"end":null,"eaq":[],"rto_ms":60.0,"srtt_ms":7.03133,"freed":8}
+ 26.212800 ms  complete bytes=11744 | state={"una":null,"nxt":12,"ack":11743,"end":null,"eaq":[],"rto_ms":60.0,"srtt_ms":7.03133,"freed":8}`;
+
+  const PREVIEW = {
+    caseName: "data-loss",
+    bytes: 11744,
+    startIndex: -1,
+    label: "Preview · data-loss",
+    note: "Built-in results-state/data-loss.trace · event 0",
+  };
+
+  const ICONS = {
+    idle: '<circle cx="12" cy="12" r="8" stroke-dasharray="2.5 3.5"/>',
+    requested: '<path d="M5 12h12"/><path d="m13 7 5 5-5 5"/>',
+    buffered: '<path d="M4 13l2-7h12l2 7v6H4z"/><path d="M4 13h5l1.5 3h3L15 13h5"/>',
+    delivered: '<circle cx="12" cy="12" r="8"/><path d="m8.5 12.3 2.5 2.5 4.7-5.1"/>',
+    lost: '<circle cx="12" cy="12" r="8"/><path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6"/>',
+    corrupt: '<circle cx="12" cy="12" r="8" stroke-dasharray="4 2.4"/><path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6"/>',
+    retried: '<path d="M19 12a7 7 0 0 1-12.4 4.4"/><path d="M5 12a7 7 0 0 1 12.4-4.4"/><path d="M17.2 4.3v3.5h-3.5"/><path d="M6.8 19.7v-3.5h3.5"/>',
+    play: '<path class="fill-glyph" d="M8 5.5v13l11-6.5z"/>',
+    pause: '<rect class="fill-glyph" x="7" y="5" width="3.5" height="14" rx="1"/><rect class="fill-glyph" x="13.5" y="5" width="3.5" height="14" rx="1"/>',
+  };
+
+  const STATE_META = {
+    idle: { tag: "idle", label: "Idle", icon: "idle", description: "not requested" },
+    requested: { tag: "requested", label: "Requested", icon: "requested", description: "SNACK pending in the EAQ" },
+    buffered: { tag: "buffered", label: "Buffered", icon: "buffered", description: "received, waiting for earlier chunks" },
+    delivered: { tag: "delivered", label: "Delivered", icon: "delivered", description: "written to the file in order" },
+    lost: { tag: "lost", label: "Lost", icon: "lost", description: "dropped in transit" },
+    corrupt: { tag: "corrupt", label: "Corrupt", icon: "corrupt", description: "failed CRC32 and was discarded" },
+    retried: { tag: "retried", label: "Retried", icon: "retried", description: "re-requested at the EAQ tail" },
+  };
+
+  const app = {
+    config: null,
+    selectedFile: null,
+    activeRunId: null,
+    runId: null,
+    runCase: null,
+    running: false,
+    pollTimer: null,
+    pollFailures: 0,
+    traceRequest: 0,
+    toastTimer: null,
+    resultsByCase: {},
+  };
+
+  const viz = {
+    events: [],
+    index: -1,
+    model: null,
+    chunkCount: 0,
+    playing: false,
+    raf: null,
+    time: 0,
+    anchorPerf: 0,
+    anchorTime: 0,
+    speed: 1,
+    sourceKind: "preview",
+    caseName: PREVIEW.caseName,
+    timeline: null,
+    flights: new Map(),
+    transfers: new Map(),
+    laneWidths: {},
+    laneHeights: {},
+    geometryDirty: true,
+    hasSnapshots: false,
+  };
+
+  const ui = {
+    connection: document.getElementById("connection"),
+    connectionText: document.getElementById("connection-text"),
+    topology: document.getElementById("topology"),
+    linkRate: document.getElementById("link-rate"),
+    linkDelay: document.getElementById("link-delay"),
+    senderAddr: document.getElementById("sender-addr"),
+    receiverAddr: document.getElementById("receiver-addr"),
+    sceneList: document.getElementById("scene-list"),
+    fileField: document.getElementById("file-field"),
+    fileInput: document.getElementById("file-input"),
+    fileLimit: document.getElementById("file-limit"),
+    fileChosen: document.getElementById("file-chosen"),
+    fileChosenName: document.getElementById("file-chosen-name"),
+    fileChosenSize: document.getElementById("file-chosen-size"),
+    fileClear: document.getElementById("file-clear"),
+    runButton: document.getElementById("run-button"),
+    runProgress: document.getElementById("run-progress"),
+    statusText: document.getElementById("status-text"),
+    progressCount: document.getElementById("progress-count"),
+    progressTrack: document.getElementById("progress-track"),
+    progressFill: document.getElementById("progress-fill"),
+    specGrid: document.getElementById("spec-grid"),
+    consolePanel: document.getElementById("console-panel"),
+    consoleState: document.getElementById("console-state"),
+    console: document.getElementById("console"),
+    results: document.getElementById("results"),
+    resultsSubtitle: document.getElementById("results-subtitle"),
+    resultActions: document.getElementById("result-actions"),
+    readout: document.getElementById("readout"),
+    resultBody: document.getElementById("result-body"),
+    tracePanel: document.getElementById("trace-panel"),
+    traceSelect: document.getElementById("trace-select"),
+    traceMeta: document.getElementById("trace-meta"),
+    traceView: document.getElementById("trace-view"),
+    toast: document.getElementById("toast"),
+
+    vizPanel: document.getElementById("viz-panel"),
+    vizSource: document.getElementById("viz-source"),
+    vizSourceNote: document.getElementById("viz-source-note"),
+    nodeSender: document.getElementById("node-sender"),
+    nodeReceiver: document.getElementById("node-receiver"),
+    senderActivity: document.getElementById("sender-activity"),
+    receiverActivity: document.getElementById("receiver-activity"),
+    laneDataTrack: document.getElementById("lane-data-track"),
+    laneSnackTrack: document.getElementById("lane-snack-track"),
+    vizRestart: document.getElementById("viz-restart"),
+    vizPrev: document.getElementById("viz-prev"),
+    vizPlay: document.getElementById("viz-play"),
+    vizPlayIcon: document.getElementById("viz-play-icon"),
+    vizPlayLabel: document.getElementById("viz-play-label"),
+    vizNext: document.getElementById("viz-next"),
+    vizSpeed: document.getElementById("viz-speed"),
+    vizRange: document.getElementById("viz-range"),
+    vizEventIndex: document.getElementById("viz-event-index"),
+    vizEventTime: document.getElementById("viz-event-time"),
+    vizEventText: document.getElementById("viz-event-text"),
+    vizEventRaw: document.getElementById("viz-event-raw"),
+    bufferCount: document.getElementById("buffer-count"),
+    bufferIds: document.getElementById("buffer-ids"),
+    bufferDelivered: document.getElementById("buffer-delivered"),
+    bufferNext: document.getElementById("buffer-next"),
+    bufferTotal: document.getElementById("buffer-total"),
+    deliveryFill: document.getElementById("delivery-fill"),
+    chunkGrid: document.getElementById("chunk-grid"),
+    eaqCount: document.getElementById("eaq-count"),
+    eaqSlots: document.getElementById("eaq-slots"),
+    eaqNote: document.getElementById("eaq-note"),
+    crcInfo: document.getElementById("crc-info"),
+    crcInfoBtn: document.getElementById("crc-info-btn"),
+    crcTooltip: document.getElementById("crc-tooltip"),
+    rvStatus: document.getElementById("rv-status"),
+    rvUna: document.getElementById("rv-una"),
+    rvNxt: document.getElementById("rv-nxt"),
+    rvAck: document.getElementById("rv-ack"),
+    rvEnd: document.getElementById("rv-end"),
+    rvRto: document.getElementById("rv-rto"),
+    rvSrtt: document.getElementById("rv-srtt"),
+    rvFreed: document.getElementById("rv-freed"),
+    rvEaqBody: document.getElementById("rv-eaq-body"),
+    rvEaqEmpty: document.getElementById("rv-eaq-empty"),
+  };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function caseCopy(name) {
+    return CASE_COPY[name] || {
+      title: name,
+      description: "Fault scenario from src/simulate.py.",
+    };
+  }
+
+  function formatNumber(value) {
+    return Number(value || 0).toLocaleString("en-US");
+  }
+
+  function formatMs(value) {
+    const number = Number(value) || 0;
+    const digits = number >= 100 ? 1 : number >= 10 ? 2 : 3;
+    return number.toLocaleString("en-US", {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+  }
+
+  function formatBytes(bytes) {
+    const value = Number(bytes) || 0;
+    if (value < 1024) return `${value} B`;
+    if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+    return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function fileUrl(runId, name) {
+    return `/api/runs/${encodeURIComponent(runId)}/files/${encodeURIComponent(name)}`;
+  }
+
+  function prefersReducedMotion() {
+    return typeof window.matchMedia === "function" &&
+      window.matchMedia(REDUCED_MOTION_QUERY).matches;
+  }
+
+  function iconSvg(name) {
+    const body = ICONS[name] || ICONS.idle;
+    return `<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
+  }
+
+  async function api(path, options = {}) {
+    const response = await fetch(path, { cache: "no-store", ...options });
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (error) {
+      data = null;
+    }
+    if (!response.ok) {
+      throw new Error(
+        data && data.error ? data.error : `Server error (${response.status})`
+      );
+    }
+    return data;
+  }
+
+  function setConnection(mode, text) {
+    ui.connection.classList.toggle("is-ready", mode === "ready");
+    ui.connection.classList.toggle("is-error", mode === "error");
+    ui.connectionText.textContent = text;
+  }
+
+  function showToast(message) {
+    ui.toast.textContent = message;
+    ui.toast.hidden = false;
+    if (app.toastTimer) clearTimeout(app.toastTimer);
+    app.toastTimer = setTimeout(() => {
+      ui.toast.hidden = true;
+    }, 4500);
+  }
+
+  /* -------------------------------------------------------------------
+   * Trace parsing and a trace-driven receiver model
+   * ----------------------------------------------------------------- */
+
+  function splitStateSuffix(line) {
+    const marker = " | state=";
+    const pos = line.indexOf(marker);
+    if (pos === -1) {
+      return { human: line, hasField: false, state: null, stateError: false };
+    }
+    const human = line.slice(0, pos);
+    const payload = line.slice(pos + marker.length).trim();
+    let state = null;
+    let stateError = false;
+    try {
+      const parsed = JSON.parse(payload);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        state = parsed;
+      } else {
+        stateError = true;
+      }
+    } catch (error) {
+      stateError = true;
+    }
+    return { human, hasField: true, state, stateError };
+  }
+
+  function snapshotFromEvent(evt) {
+    return evt && evt.state && typeof evt.state === "object" && !Array.isArray(evt.state)
+      ? evt.state
+      : null;
+  }
+
+  function parseEventLine(line) {
+    const split = splitStateSuffix(line);
+    const humanLine = split.human;
+    const match = humanLine.match(/^\s*(\d+(?:\.\d+)?)\s*ms\s+(.*)$/);
+    const time = match ? match[1] : "";
+    const message = (match ? match[2] : humanLine).trim();
+    const evt = {
+      time,
+      message,
+      raw: humanLine,
+      state: split.state,
+      stateField: split.hasField,
+      stateError: split.stateError,
+      type: "unknown",
+      seq: null,
+      attempt: null,
+      faultDrop: /\[drop at peer device\]/.test(message),
+      faultCorrupt: /\[corrupt bit\]/.test(message),
+      olderAttempt: /\[older attempt\]/.test(message),
+    };
+    let m;
+    if ((m = message.match(/^send SNACK seq=(\d+) attempt=(\d+)/))) {
+      evt.type = "send-snack";
+      evt.seq = Number(m[1]);
+      evt.attempt = Number(m[2]);
+    } else if ((m = message.match(/^send extra DATA seq=(\d+) attempt=(\d+)/))) {
+      evt.type = "send-extra";
+      evt.seq = Number(m[1]);
+      evt.attempt = Number(m[2]);
+    } else if ((m = message.match(/^send DATA seq=(\d+) attempt=(\d+)/))) {
+      evt.type = "send-data";
+      evt.seq = Number(m[1]);
+      evt.attempt = Number(m[2]);
+    } else if ((m = message.match(/^receive DATA seq=(\d+) attempt=(\d+)/))) {
+      evt.type = "recv-data";
+      evt.seq = Number(m[1]);
+      evt.attempt = Number(m[2]);
+    } else if ((m = message.match(/^EAQ gap seq=(\d+) later_responses=(\d+) threshold=(\d+) state=(\w+)/))) {
+      evt.type = "eaq-gap";
+      evt.seq = Number(m[1]);
+      evt.later = Number(m[2]);
+      evt.threshold = Number(m[3]);
+      evt.eaqState = m[4];
+    } else if ((m = message.match(/^retry (order|timeout) seq=(\d+) attempt=(\d+)/))) {
+      evt.type = "retry";
+      evt.reason = m[1];
+      evt.seq = Number(m[2]);
+      evt.attempt = Number(m[3]);
+    } else if ((m = message.match(/^RTO head=(\d+) consecutive=(\d+)/))) {
+      evt.type = "rto";
+      evt.seq = Number(m[1]);
+      evt.consecutive = Number(m[2]);
+    } else if ((m = message.match(/^deliver seq=(\d+)/))) {
+      evt.type = "deliver";
+      evt.seq = Number(m[1]);
+    } else if (message === "ignore corrupted packet") {
+      evt.type = "ignore-corrupt";
+    } else if ((m = message.match(/^ignore duplicate DATA seq=(\d+) attempt=(\d+)/))) {
+      evt.type = "ignore-duplicate";
+      evt.seq = Number(m[1]);
+      evt.attempt = Number(m[2]);
+    } else if ((m = message.match(/^complete bytes=(\d+)/))) {
+      evt.type = "complete";
+      evt.bytes = Number(m[1]);
+    }
+    return evt;
+  }
+
+  function parseTrace(text) {
+    const events = String(text || "")
+      .split(/\r?\n/)
+      .map((line) => line.replace(/\s+$/, ""))
+      .filter((line) => line.trim() !== "")
+      .map(parseEventLine);
+    const lastSeq = maxSeqIn(events);
+    for (const evt of events) {
+      if (evt.type === "rto" && Number.isInteger(evt.seq) && evt.seq >= lastSeq) {
+        evt.tailRto = true;
+      }
+    }
+    return events;
+  }
+
+  function maxSeqIn(events) {
+    let highest = -1;
+    for (const evt of events) {
+      if (Number.isInteger(evt.seq)) highest = Math.max(highest, evt.seq);
+    }
+    return highest;
+  }
+
+  function newModel(chunkCount) {
+    const count = Math.max(0, Number(chunkCount) || 0);
+    const chunks = Array.from({ length: count }, (_, seq) => ({
+      seq,
+      state: "idle",
+      attempt: 0,
+      requested: false,
+      flag: null,
+      everFault: null,
+    }));
+    return {
+      chunkCount: count,
+      chunks,
+      eaq: [],
+      nextDelivery: 0,
+      completed: false,
+      pendingCorrupt: [],
+      stats: {
+        duplicates: 0,
+        corrupt: 0,
+        retries: 0,
+        orderRetries: 0,
+        timeoutRetries: 0,
+        rtoEvents: 0,
+      },
+    };
+  }
+
+  function getChunk(model, seq) {
+    if (!Number.isInteger(seq) || seq < 0 || seq >= model.chunkCount) return null;
+    return model.chunks[seq];
+  }
+
+  function eaqIndex(model, seq) {
+    return model.eaq.findIndex((entry) => entry.seq === seq);
+  }
+
+  function markState(chunk, state) {
+    if (!chunk) return;
+    if (chunk.state === "delivered" && state !== "delivered") return;
+    chunk.state = state;
+  }
+
+  function applyEvent(model, evt) {
+    const meta = {
+      type: evt.type,
+      affected: [],
+      packets: [],
+      movement: null,
+      eaqAdded: null,
+      flagSeq: null,
+      acceptedSeq: null,
+      deliveredSeq: null,
+      corruptSide: null,
+      corruptSeq: null,
+      duplicateSeq: null,
+    };
+    const seq = evt.seq;
+    const chunk = getChunk(model, seq);
+
+    switch (evt.type) {
+      case "send-snack": {
+        const idx = eaqIndex(model, seq);
+        if (idx === -1) {
+          model.eaq.push({ seq, attempt: evt.attempt, flag: null });
+          meta.eaqAdded = seq;
+        } else {
+          model.eaq[idx].attempt = evt.attempt;
+        }
+        if (chunk) {
+          chunk.requested = true;
+          chunk.attempt = Math.max(chunk.attempt, evt.attempt);
+          if (chunk.state === "idle") chunk.state = "requested";
+        }
+        if (evt.faultDrop) {
+          if (chunk) chunk.fault = "request-lost";
+          meta.packets.push({ kind: "SNACK", seq, attempt: evt.attempt, status: "lost" });
+        } else if (evt.faultCorrupt) {
+          if (chunk) chunk.fault = "request-corrupt";
+          model.pendingCorrupt.push({ kind: "SNACK", seq, attempt: evt.attempt });
+          meta.packets.push({ kind: "SNACK", seq, attempt: evt.attempt, status: "corrupt" });
+        } else {
+          meta.packets.push({ kind: "SNACK", seq, attempt: evt.attempt, status: "normal" });
+        }
+        if (seq !== null) meta.affected.push(seq);
+        break;
+      }
+
+      case "send-data": {
+        if (evt.faultDrop) {
+          markState(chunk, "lost");
+          if (chunk) chunk.everFault = "lost";
+          meta.packets.push({ kind: "DATA", seq, attempt: evt.attempt, status: "lost" });
+        } else if (evt.faultCorrupt) {
+          markState(chunk, "corrupt");
+          if (chunk) chunk.everFault = "corrupt";
+          model.pendingCorrupt.push({ kind: "DATA", seq, attempt: evt.attempt });
+          meta.packets.push({ kind: "DATA", seq, attempt: evt.attempt, status: "corrupt" });
+        } else {
+          meta.packets.push({ kind: "DATA", seq, attempt: evt.attempt, status: "normal" });
+        }
+        if (seq !== null) meta.affected.push(seq);
+        break;
+      }
+
+      case "send-extra": {
+        meta.packets.push({ kind: "DATA", seq, attempt: evt.attempt, status: "duplicate" });
+        if (seq !== null) meta.affected.push(seq);
+        break;
+      }
+
+      case "recv-data": {
+        const idx = eaqIndex(model, seq);
+        if (idx !== -1) model.eaq.splice(idx, 1);
+        if (chunk) {
+          chunk.flag = null;
+          chunk.requested = false;
+          if (chunk.state !== "delivered") chunk.state = "buffered";
+        }
+        meta.acceptedSeq = seq;
+        if (seq !== null) meta.affected.push(seq);
+        break;
+      }
+
+      case "eaq-gap": {
+        const idx = eaqIndex(model, seq);
+        const flag = {
+          type: "gap",
+          label: "gap",
+          title: `Gap evidence: ${evt.later} later responses, threshold ${evt.threshold}, state ${evt.eaqState}`,
+        };
+        if (idx !== -1) model.eaq[idx].flag = flag;
+        if (chunk) chunk.flag = flag;
+        meta.flagSeq = seq;
+        meta.gap = { later: evt.later, threshold: evt.threshold, state: evt.eaqState };
+        if (seq !== null) meta.affected.push(seq);
+        break;
+      }
+
+      case "retry": {
+        const idx = eaqIndex(model, seq);
+        const from = idx === -1 ? model.eaq.length : idx;
+        if (idx !== -1) model.eaq.splice(idx, 1);
+        model.eaq.push({ seq, attempt: evt.attempt, flag: null });
+        const to = model.eaq.length - 1;
+        if (chunk) {
+          chunk.attempt = Math.max(chunk.attempt, evt.attempt);
+          chunk.requested = true;
+          chunk.flag = null;
+          if (chunk.state !== "delivered" && chunk.state !== "buffered") {
+            chunk.state = "retried";
+          }
+        }
+        model.stats.retries += 1;
+        if (evt.reason === "order") model.stats.orderRetries += 1;
+        else model.stats.timeoutRetries += 1;
+        meta.movement = { seq, from, to, attempt: evt.attempt, reason: evt.reason };
+        meta.eaqAdded = seq;
+        if (seq !== null) meta.affected.push(seq);
+        break;
+      }
+
+      case "rto": {
+        const idx = eaqIndex(model, seq);
+        const isTail = !!evt.tailRto;
+        const flag = {
+          type: "rto",
+          label: isTail ? "tail RTO" : "RTO",
+          title: isTail
+            ? `Tail RTO: the EAQ-head timer reached the final chunk (consecutive ${evt.consecutive})`
+            : `RTO fired for the EAQ head (consecutive ${evt.consecutive})`,
+        };
+        if (idx !== -1) model.eaq[idx].flag = flag;
+        if (chunk) chunk.flag = flag;
+        model.stats.rtoEvents += 1;
+        meta.flagSeq = seq;
+        meta.rto = { consecutive: evt.consecutive, isTail };
+        if (seq !== null) meta.affected.push(seq);
+        break;
+      }
+
+      case "deliver": {
+        if (chunk) {
+          chunk.state = "delivered";
+          chunk.flag = null;
+          chunk.requested = false;
+        }
+        if (Number.isInteger(seq)) {
+          model.nextDelivery = Math.max(model.nextDelivery, seq + 1);
+        }
+        if (model.nextDelivery > model.chunkCount) model.nextDelivery = model.chunkCount;
+        meta.deliveredSeq = seq;
+        if (seq !== null) meta.affected.push(seq);
+        break;
+      }
+
+      case "ignore-corrupt": {
+        model.stats.corrupt += 1;
+        const pending = model.pendingCorrupt.shift() || null;
+        meta.corruptSide = pending && pending.kind === "SNACK" ? "sender" : "receiver";
+        meta.corruptSeq = pending ? pending.seq : null;
+        if (pending && pending.seq !== null) meta.affected.push(pending.seq);
+        break;
+      }
+
+      case "ignore-duplicate": {
+        model.stats.duplicates += 1;
+        meta.duplicateSeq = seq;
+        if (seq !== null) meta.affected.push(seq);
+        break;
+      }
+
+      case "complete": {
+        model.completed = true;
+        meta.bytes = evt.bytes;
+        break;
+      }
+
+      default:
+        break;
+    }
+    return meta;
+  }
+
+  function describeEvent(evt, meta, model) {
+    const seq = evt.seq;
+    const attempt = evt.attempt;
+    const stage = meta || {};
+    switch (evt.type) {
+      case "send-snack":
+        if (evt.faultDrop) return `Request lost · SNACK for chunk ${seq} is dropped before reaching the sender.`;
+        if (evt.faultCorrupt) return `Request corrupt · SNACK for chunk ${seq} fails CRC32 at the sender.`;
+        return attempt > 1
+          ? `Retry request · SNACK for chunk ${seq}, try ${attempt}, heads to the sender.`
+          : `Request · SNACK for chunk ${seq}, try ${attempt}, heads to the sender.`;
+      case "send-data":
+        if (evt.faultDrop) return `Response lost · DATA for chunk ${seq}, try ${attempt}, is dropped at the receiver device.`;
+        if (evt.faultCorrupt) return `Response corrupt · DATA for chunk ${seq}, try ${attempt}, has a flipped bit and will fail CRC32.`;
+        return attempt > 1
+          ? `Retry response · DATA for chunk ${seq}, try ${attempt}, heads to the receiver.`
+          : `Response · DATA for chunk ${seq}, try ${attempt}, heads to the receiver.`;
+      case "send-extra":
+        return `Duplicate copy · extra DATA for chunk ${seq}, try ${attempt}, enters the link.`;
+      case "recv-data":
+        if (evt.olderAttempt) return `Accepted late · older DATA for chunk ${seq} fills its buffer slot (try ${attempt}).`;
+        return attempt > 1
+          ? `Accepted · retry DATA for chunk ${seq}, try ${attempt}, passes CRC32 and enters the buffer.`
+          : `Accepted · DATA for chunk ${seq}, try ${attempt}, passes CRC32 and enters the buffer.`;
+      case "eaq-gap":
+        return `Gap flagged · chunk ${seq} has ${evt.later} later responses (threshold ${evt.threshold}, ${evt.eaqState}).`;
+      case "retry": {
+        const mv = stage.movement;
+        const kind = evt.reason === "order" ? "Order retry" : "Timeout retry";
+        if (mv && mv.from !== mv.to) {
+          return `${kind} · chunk ${seq} moves from slot ${mv.from + 1} to the tail (slot ${mv.to + 1}) as try ${attempt}.`;
+        }
+        return `${kind} · chunk ${seq} re-enters the tail as try ${attempt}.`;
+      }
+      case "rto":
+        return evt.tailRto
+          ? `Tail timer · final chunk ${seq} reaches RTO (consecutive ${evt.consecutive}).`
+          : `Timer · EAQ head chunk ${seq} reaches RTO (consecutive ${evt.consecutive}).`;
+      case "deliver":
+        return `Delivered · chunk ${seq} is written to the file in order.`;
+      case "ignore-corrupt":
+        return stage.corruptSide === "sender"
+          ? "CRC reject · the sender discards the corrupted SNACK."
+          : "CRC reject · the receiver discards the corrupted DATA before state changes.";
+      case "ignore-duplicate":
+        return `Duplicate ignored · second DATA for chunk ${seq} is discarded; delivery is unchanged.`;
+      case "complete":
+        return `Complete · ${formatNumber(evt.bytes)} bytes delivered in order.`;
+      default:
+        return evt.message;
+    }
+  }
+
+  function eventKind(evt) {
+    switch (evt.type) {
+      case "send-snack":
+        return evt.faultDrop ? "drop" : evt.faultCorrupt ? "corrupt" : "snack";
+      case "send-data":
+        return evt.faultDrop ? "drop" : evt.faultCorrupt ? "corrupt" : "data";
+      case "send-extra":
+        return "data";
+      case "recv-data":
+        return "recv";
+      case "eaq-gap":
+      case "rto":
+        return "watch";
+      case "retry":
+        return "retry";
+      case "deliver":
+        return "deliver";
+      case "ignore-corrupt":
+        return "corrupt";
+      case "ignore-duplicate":
+        return "dupe";
+      case "complete":
+        return "complete";
+      default:
+        return "meta";
+    }
+  }
+
+  /* -------------------------------------------------------------------
+   * Replay rendering
+   * ----------------------------------------------------------------- */
+
+  function replayClamp(value, low, high) {
+    return Math.max(low, Math.min(high, value));
+  }
+
+  function replayMedian(values) {
+    if (!values.length) return null;
+    const sorted = values.slice().sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  function pushIndex(bucket, key, index) {
+    if (!bucket.has(key)) bucket.set(key, []);
+    bucket.get(key).push(index);
+  }
+
+  function nextUnusedIndex(indices, afterIndex, used) {
+    if (!indices || !indices.length) return -1;
+    let low = 0;
+    let high = indices.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (indices[mid] <= afterIndex) low = mid + 1;
+      else high = mid;
+    }
+    for (let i = low; i < indices.length; i += 1) {
+      const index = indices[i];
+      if (!used.has(index)) {
+        used.add(index);
+        return index;
+      }
+    }
+    return -1;
+  }
+
+  function buildProtocolLinks(events) {
+    const links = {
+      snackToData: new Map(),
+      dataToSnack: new Map(),
+      dataToRecv: new Map(),
+      recvToData: new Map(),
+      extraToIgnore: new Map(),
+      ignoreToExtra: new Map(),
+      corruptToIgnore: new Map(),
+      ignoreToCorrupt: new Map(),
+      deliverToRecv: new Map(),
+    };
+    const dataByKey = new Map();
+    const recvByKey = new Map();
+    const ignoreDupByKey = new Map();
+    const ignoreDupBySeq = new Map();
+    const keyOf = (evt) =>
+      Number.isInteger(evt.seq) && Number.isInteger(evt.attempt)
+        ? `${evt.seq}:${evt.attempt}`
+        : null;
+
+    events.forEach((evt, index) => {
+      const key = keyOf(evt);
+      if (evt.type === "send-data" && key) {
+        pushIndex(dataByKey, key, index);
+      } else if (evt.type === "recv-data" && key) {
+        pushIndex(recvByKey, key, index);
+      } else if (evt.type === "ignore-duplicate") {
+        if (key) pushIndex(ignoreDupByKey, key, index);
+        if (Number.isInteger(evt.seq)) pushIndex(ignoreDupBySeq, String(evt.seq), index);
+      }
+    });
+
+    const usedDataResponse = new Set();
+    events.forEach((evt, index) => {
+      if (evt.type !== "send-snack" || evt.faultDrop || evt.faultCorrupt) return;
+      const key = keyOf(evt);
+      if (!key) return;
+      const dataIndex = nextUnusedIndex(dataByKey.get(key), index, usedDataResponse);
+      if (dataIndex !== -1) {
+        links.snackToData.set(index, dataIndex);
+        links.dataToSnack.set(dataIndex, index);
+      }
+    });
+
+    const usedRecv = new Set();
+    events.forEach((evt, index) => {
+      if (evt.type !== "send-data" || evt.faultDrop || evt.faultCorrupt) return;
+      const key = keyOf(evt);
+      if (!key) return;
+      const recvIndex = nextUnusedIndex(recvByKey.get(key), index, usedRecv);
+      if (recvIndex !== -1) {
+        links.dataToRecv.set(index, recvIndex);
+        links.recvToData.set(recvIndex, index);
+      }
+    });
+
+    const usedIgnoreDup = new Set();
+    events.forEach((evt, index) => {
+      if (evt.type !== "send-extra") return;
+      const key = keyOf(evt);
+      let ignoreIndex = -1;
+      if (key) ignoreIndex = nextUnusedIndex(ignoreDupByKey.get(key), index, usedIgnoreDup);
+      if (ignoreIndex === -1 && Number.isInteger(evt.seq)) {
+        ignoreIndex = nextUnusedIndex(ignoreDupBySeq.get(String(evt.seq)), index, usedIgnoreDup);
+      }
+      if (ignoreIndex !== -1) {
+        links.extraToIgnore.set(index, ignoreIndex);
+        links.ignoreToExtra.set(ignoreIndex, index);
+      }
+    });
+
+    const corruptQueue = [];
+    events.forEach((evt, index) => {
+      if (
+        (evt.type === "send-snack" || evt.type === "send-data") &&
+        evt.faultCorrupt
+      ) {
+        corruptQueue.push(index);
+      } else if (evt.type === "ignore-corrupt" && corruptQueue.length) {
+        const sendIndex = corruptQueue.shift();
+        links.corruptToIgnore.set(sendIndex, index);
+        links.ignoreToCorrupt.set(index, sendIndex);
+      }
+    });
+
+    const lastRecvBySeq = new Map();
+    events.forEach((evt, index) => {
+      if (evt.type === "recv-data" && Number.isInteger(evt.seq)) {
+        lastRecvBySeq.set(evt.seq, index);
+      } else if (evt.type === "deliver" && Number.isInteger(evt.seq)) {
+        const recvIndex = lastRecvBySeq.get(evt.seq);
+        if (recvIndex !== undefined) links.deliverToRecv.set(index, recvIndex);
+      }
+    });
+
+    return links;
+  }
+
+  function buildReplaySchedule(events, links) {
+    const schedule = new Array(events.length);
+    for (let index = 0; index < events.length; index += 1) {
+      const evt = events[index];
+      let when = REPLAY.lead;
+      if (index > 0) {
+        const delta = Number(evt.time) - Number(events[index - 1].time);
+        let gap;
+        if (Number.isFinite(delta) && delta <= 0.3) {
+          gap = REPLAY.burstGap;
+        } else if (Number.isFinite(delta)) {
+          gap = replayClamp(delta * REPLAY.traceScale, REPLAY.eventGap, REPLAY.maxTraceGap);
+        } else {
+          gap = REPLAY.eventGap;
+        }
+        when = schedule[index - 1] + gap;
+      }
+
+      if (links.dataToSnack.has(index)) {
+        when = Math.max(when, schedule[links.dataToSnack.get(index)] + REPLAY.snackFlight);
+      }
+      if (links.recvToData.has(index)) {
+        when = Math.max(when, schedule[links.recvToData.get(index)] + REPLAY.dataFlight);
+      }
+      if (links.ignoreToCorrupt.has(index)) {
+        when = Math.max(when, schedule[links.ignoreToCorrupt.get(index)] + REPLAY.failFlight);
+      }
+      if (links.ignoreToExtra.has(index)) {
+        when = Math.max(when, schedule[links.ignoreToExtra.get(index)] + REPLAY.failFlight);
+      }
+      if (links.deliverToRecv.has(index)) {
+        when = Math.max(when, schedule[links.deliverToRecv.get(index)] + REPLAY.recvDwell);
+      }
+      schedule[index] = when;
+    }
+    return schedule;
+  }
+
+  function flightLabel(kind, seq, attempt, status) {
+    if (status === "lost") return `${kind} #${seq} ✕ dropped`;
+    if (status === "corrupt") return `${kind} #${seq} ! bad CRC`;
+    if (status === "duplicate") return `extra DATA #${seq} ×2`;
+    return `${kind} #${seq} · try ${attempt}`;
+  }
+
+  function estimatedChipWidth(flight) {
+    if (flight.status === "lost" || flight.status === "corrupt" || flight.status === "duplicate") {
+      return 40;
+    }
+    return 26;
+  }
+
+  function flightsCollide(a, b, laneWidth, aWidth, bWidth) {
+    const t0 = Math.max(a.start, b.start);
+    const t1 = Math.min(a.end, b.end);
+    if (t1 < t0 - 0.001) return false;
+    const position = (flight, time, width) => {
+      const progress = replayClamp((time - flight.start) / (flight.end - flight.start), 0, 1);
+      const travel = Math.max(0, laneWidth - width - 4);
+      return 2 + (flight.rtl ? 1 - progress : progress) * travel;
+    };
+    const diff0 = position(b, t0, bWidth) - position(a, t0, aWidth);
+    const diff1 = t1 > t0 ? position(b, t1, bWidth) - position(a, t1, aWidth) : diff0;
+    return Math.max(diff0, diff1) > -aWidth - 2 && Math.min(diff0, diff1) < bWidth + 2;
+  }
+
+  function assignFlightRows(flights, laneWidths) {
+    const laneRows = { DATA: 1, SNACK: 1 };
+    for (const kind of ["DATA", "SNACK"]) {
+      const lane = flights
+        .filter((flight) => flight.kind === kind)
+        .sort((a, b) => a.start - b.start || a.eventIndex - b.eventIndex);
+      const laneWidth = laneWidths[kind] || 0;
+      const rows = [];
+      for (const flight of lane) {
+        const width = estimatedChipWidth(flight);
+        let row = 0;
+        for (; row < rows.length; row += 1) {
+          const collision = rows[row].some((other) =>
+            laneWidth
+              ? flightsCollide(flight, other, laneWidth, width, estimatedChipWidth(other))
+              : flight.start <= other.end + 0.001 && other.start <= flight.end + 0.001
+          );
+          if (!collision) break;
+        }
+        if (row === rows.length) rows.push([]);
+        rows[row].push(flight);
+        flight.row = row;
+        flight.concurrent = false;
+      }
+      for (let i = 0; i < lane.length; i += 1) {
+        for (let j = i + 1; j < lane.length; j += 1) {
+          const a = lane[i];
+          const b = lane[j];
+          if (a.start <= b.end + 0.001 && b.start <= a.end + 0.001) {
+            a.concurrent = true;
+            b.concurrent = true;
+          }
+        }
+      }
+      laneRows[kind] = Math.max(1, rows.length);
+    }
+    return laneRows;
+  }
+
+  function buildReplayFlights(events, links, schedule) {
+    const dataDurations = [];
+    for (const [sendIndex, recvIndex] of links.dataToRecv) {
+      dataDurations.push(schedule[recvIndex] - schedule[sendIndex]);
+    }
+    const snackDurations = [];
+    for (const [snackIndex, dataIndex] of links.snackToData) {
+      snackDurations.push(schedule[dataIndex] - schedule[snackIndex]);
+    }
+    const dataFallback = replayClamp(
+      replayMedian(dataDurations) || REPLAY.dataFlight,
+      REPLAY.dataFlight,
+      3200
+    );
+    const snackFallback = replayClamp(
+      replayMedian(snackDurations) || REPLAY.snackFlight,
+      REPLAY.snackFlight,
+      2800
+    );
+
+    const flights = [];
+    const addFlight = (eventIndex, kind, status, end) => {
+      const evt = events[eventIndex];
+      const start = schedule[eventIndex];
+      const safeEnd = Math.max(end, start + 180);
+      flights.push({
+        id: `${eventIndex}:${kind}`,
+        eventIndex,
+        kind,
+        seq: evt.seq,
+        attempt: evt.attempt,
+        status,
+        label: flightLabel(kind, evt.seq, evt.attempt, status),
+        rtl: kind === "SNACK",
+        yOffset: ((eventIndex % 3) - 1) * 3,
+        start,
+        end: safeEnd,
+      });
+    };
+
+    events.forEach((evt, index) => {
+      const start = schedule[index];
+      if (evt.type === "send-snack") {
+        if (evt.faultDrop) {
+          addFlight(index, "SNACK", "lost", start + REPLAY.failFlight);
+        } else if (evt.faultCorrupt) {
+          const ignoreIndex = links.corruptToIgnore.get(index);
+          addFlight(
+            index,
+            "SNACK",
+            "corrupt",
+            ignoreIndex !== undefined ? schedule[ignoreIndex] : start + REPLAY.failFlight
+          );
+        } else {
+          const dataIndex = links.snackToData.get(index);
+          addFlight(
+            index,
+            "SNACK",
+            "normal",
+            dataIndex !== undefined ? schedule[dataIndex] : start + snackFallback
+          );
+        }
+      } else if (evt.type === "send-data") {
+        if (evt.faultDrop) {
+          addFlight(index, "DATA", "lost", start + REPLAY.failFlight);
+        } else if (evt.faultCorrupt) {
+          const ignoreIndex = links.corruptToIgnore.get(index);
+          addFlight(
+            index,
+            "DATA",
+            "corrupt",
+            ignoreIndex !== undefined ? schedule[ignoreIndex] : start + dataFallback
+          );
+        } else {
+          const recvIndex = links.dataToRecv.get(index);
+          addFlight(
+            index,
+            "DATA",
+            "normal",
+            recvIndex !== undefined ? schedule[recvIndex] : start + dataFallback
+          );
+        }
+      } else if (evt.type === "send-extra") {
+        const ignoreIndex = links.extraToIgnore.get(index);
+        addFlight(
+          index,
+          "DATA",
+          "duplicate",
+          ignoreIndex !== undefined ? schedule[ignoreIndex] : start + dataFallback
+        );
+      }
+    });
+
+    flights.sort((a, b) => a.start - b.start || a.eventIndex - b.eventIndex);
+    return flights;
+  }
+
+  function buildReplayTimeline(events, chunkCount) {
+    const links = buildProtocolLinks(events);
+    const schedule = buildReplaySchedule(events, links);
+    const flights = buildReplayFlights(events, links, schedule);
+    const transfers = [];
+    const moves = [];
+
+    events.forEach((evt, index) => {
+      if (evt.type === "recv-data") {
+        transfers.push({
+          id: `t${index}`,
+          eventIndex: index,
+          seq: evt.seq,
+          attempt: evt.attempt,
+          start: schedule[index],
+          end: schedule[index] + REPLAY.transferMs,
+        });
+      }
+    });
+    transfers.sort((a, b) => a.start - b.start);
+
+    const simModel = newModel(chunkCount);
+    events.forEach((evt, index) => {
+      const meta = applyEvent(simModel, evt);
+      if (meta.movement) {
+        moves.push({
+          eventIndex: index,
+          seq: meta.movement.seq,
+          from: meta.movement.from,
+          to: meta.movement.to,
+          start: schedule[index],
+          end: schedule[index] + REPLAY.eaqMoveMs,
+        });
+      }
+    });
+    moves.sort((a, b) => a.start - b.start);
+
+    const lastEventTime = schedule.length ? schedule[schedule.length - 1] : 0;
+    let maxFlightDuration = 0;
+    for (const flight of flights) {
+      maxFlightDuration = Math.max(maxFlightDuration, flight.end - flight.start);
+    }
+    return {
+      schedule,
+      flights,
+      transfers,
+      moves,
+      links,
+      laneRows: { DATA: 1, SNACK: 1 },
+      lastEventTime,
+      endTime: schedule.length ? lastEventTime + REPLAY.endDwell : 0,
+      maxFlightDuration,
+    };
+  }
+
+  function setSource(label, note, kind) {
+    ui.vizSource.textContent = label;
+    ui.vizSource.dataset.kind = kind;
+    ui.vizSourceNote.textContent = note;
+  }
+
+  function removeLayerNodes(layer) {
+    for (const node of layer.values()) node.remove();
+    layer.clear();
+  }
+
+  function clearPacketLayer() {
+    removeLayerNodes(viz.flights);
+    removeLayerNodes(viz.transfers);
+  }
+
+  function clearEaqTransforms() {
+    if (!ui.eaqSlots) return;
+    for (const item of ui.eaqSlots.querySelectorAll(".eaq-item")) {
+      if (item._replayMove) {
+        item.style.transform = "";
+        delete item._replayMove;
+      }
+    }
+  }
+
+  function setNodeActivity(node, activityEl, text, tone, active) {
+    activityEl.textContent = text || "";
+    activityEl.dataset.tone = tone || "none";
+    node.classList.toggle("is-active", !!active);
+  }
+
+  function renderNodes(evt, meta) {
+    let sender = null;
+    let receiver = null;
+    if (evt) {
+      const seq = evt.seq;
+      const attempt = evt.attempt;
+      switch (evt.type) {
+        case "send-snack":
+          receiver = {
+            text: evt.faultDrop
+              ? `Sends SNACK #${seq} · drops`
+              : evt.faultCorrupt
+                ? `Sends SNACK #${seq} · corrupt`
+                : `Sends SNACK #${seq} · try ${attempt}`,
+            tone: evt.faultDrop || evt.faultCorrupt ? "warn" : "send",
+          };
+          break;
+        case "send-data":
+          sender = {
+            text: evt.faultDrop
+              ? `Sends DATA #${seq} · dropped`
+              : evt.faultCorrupt
+                ? `Sends DATA #${seq} · corrupt`
+                : `Sends DATA #${seq} · try ${attempt}`,
+            tone: evt.faultDrop || evt.faultCorrupt ? "warn" : "send",
+          };
+          break;
+        case "send-extra":
+          sender = { text: `Sends extra DATA #${seq}`, tone: "warn" };
+          break;
+        case "recv-data":
+          receiver = { text: `CRC ✓ accepts DATA #${seq}`, tone: "good" };
+          break;
+        case "eaq-gap":
+          receiver = { text: `Gap flagged: chunk ${seq}`, tone: "warn" };
+          break;
+        case "retry":
+          receiver = { text: `Retry: chunk ${seq} → tail`, tone: "warn" };
+          break;
+        case "rto":
+          receiver = {
+            text: evt.tailRto
+              ? `Tail RTO: final chunk ${seq}`
+              : `RTO: head chunk ${seq}`,
+            tone: "warn",
+          };
+          break;
+        case "deliver":
+          receiver = { text: `Delivers chunk ${seq} in order`, tone: "good" };
+          break;
+        case "ignore-corrupt":
+          if (meta && meta.corruptSide === "sender") {
+            sender = { text: "CRC ✕ rejects corrupt SNACK", tone: "bad" };
+          } else {
+            receiver = { text: "CRC ✕ rejects corrupt DATA", tone: "bad" };
+          }
+          break;
+        case "ignore-duplicate":
+          receiver = { text: `Duplicate #${seq} ignored`, tone: "warn" };
+          break;
+        case "complete":
+          receiver = { text: "Transfer complete", tone: "good" };
+          break;
+        default:
+          break;
+      }
+    }
+    setNodeActivity(ui.nodeSender, ui.senderActivity, sender && sender.text, sender && sender.tone, !!sender);
+    setNodeActivity(ui.nodeReceiver, ui.receiverActivity, receiver && receiver.text, receiver && receiver.tone, !!receiver);
+  }
+
+  function formatIdList(ids) {
+    if (!ids.length) return "—";
+    const parts = [];
+    let i = 0;
+    while (i < ids.length) {
+      let j = i;
+      while (j + 1 < ids.length && ids[j + 1] === ids[j] + 1) j += 1;
+      const runLength = j - i + 1;
+      if (runLength >= 12) {
+        parts.push(`${ids[i]}–${ids[j]}`);
+      } else {
+        for (let k = i; k <= j; k += 1) parts.push(String(ids[k]));
+      }
+      i = j + 1;
+    }
+    const limit = 24;
+    if (parts.length > limit) {
+      return `${parts.slice(0, limit).join(", ")} +${parts.length - limit} more`;
+    }
+    return parts.join(", ");
+  }
+
+  function buildBufferTokens(model, focusSeq) {
+    const n = model.chunkCount;
+    if (n <= 0) return [];
+    if (n <= 48) return model.chunks.map((chunk) => ({ kind: "chunk", chunk }));
+
+    const ids = new Set();
+    const add = (seq) => {
+      if (Number.isInteger(seq) && seq >= 0 && seq < n) ids.add(seq);
+    };
+    const windowStart = model.nextDelivery >= n ? Math.max(0, n - 12) : model.nextDelivery;
+    for (let seq = windowStart; seq < Math.min(n, windowStart + 12); seq += 1) add(seq);
+    add(focusSeq);
+
+    let bufferedShown = 0;
+    for (const chunk of model.chunks) {
+      if (chunk.state === "buffered") {
+        add(chunk.seq);
+        bufferedShown += 1;
+        if (bufferedShown >= 16) break;
+      }
+    }
+    for (const entry of model.eaq) add(entry.seq);
+
+    let faultsShown = 0;
+    for (const chunk of model.chunks) {
+      if (chunk.state === "lost" || chunk.state === "corrupt" || chunk.state === "retried") {
+        add(chunk.seq);
+        faultsShown += 1;
+        if (faultsShown >= 8) break;
+      }
+    }
+
+    const sorted = Array.from(ids).sort((a, b) => a - b);
+    const tokens = [];
+    let previous = -1;
+    for (const seq of sorted) {
+      if (seq > previous + 1) tokens.push({ kind: "gap", from: previous + 1, to: seq - 1 });
+      tokens.push({ kind: "chunk", chunk: model.chunks[seq] });
+      previous = seq;
+    }
+    if (previous < n - 1) tokens.push({ kind: "gap", from: previous + 1, to: n - 1 });
+    return tokens;
+  }
+
+  function renderBuffer(model, meta) {
+    const bufferedIds = [];
+    for (const chunk of model.chunks) {
+      if (chunk.state === "buffered") bufferedIds.push(chunk.seq);
+    }
+    const total = model.chunkCount;
+    const delivered = Math.min(model.nextDelivery, total);
+    const affected = meta ? meta.affected : [];
+    const focusSeq = meta
+      ? Number.isInteger(meta.deliveredSeq)
+        ? meta.deliveredSeq
+        : Number.isInteger(meta.acceptedSeq)
+          ? meta.acceptedSeq
+          : Number.isInteger(meta.affected && meta.affected[0])
+            ? meta.affected[0]
+            : null
+      : null;
+
+    ui.bufferCount.textContent = bufferedIds.length ? `${bufferedIds.length} held` : "Empty";
+    ui.bufferCount.dataset.state = bufferedIds.length ? "buffered" : "idle";
+    ui.bufferIds.textContent = formatIdList(bufferedIds);
+    ui.bufferIds.dataset.state = bufferedIds.length ? "buffered" : "idle";
+    ui.bufferDelivered.textContent = formatNumber(delivered);
+    ui.bufferTotal.textContent = formatNumber(total);
+    ui.bufferNext.textContent =
+      total === 0 || delivered >= total ? "—" : `#${delivered}`;
+    ui.deliveryFill.style.transition = "none";
+    ui.deliveryFill.style.width = total > 0 ? `${(delivered / total) * 100}%` : "0%";
+
+    const fragment = document.createDocumentFragment();
+    const tokens = buildBufferTokens(model, focusSeq);
+    if (!tokens.length) {
+      fragment.append(el("li", "chunk-empty", "No chunks in this input."));
+      ui.chunkGrid.replaceChildren(fragment);
+      return;
+    }
+
+    for (const token of tokens) {
+      if (token.kind === "gap") {
+        const deliveredGap = token.to < delivered;
+        const item = el("li", `chunk-gap${deliveredGap ? " is-delivered" : ""}`);
+        item.setAttribute(
+          "aria-label",
+          deliveredGap
+            ? `Chunks ${token.from} through ${token.to}, delivered (condensed)`
+            : `Chunks ${token.from} through ${token.to}, condensed`
+        );
+        item.title = `Chunks ${token.from}–${token.to}`;
+        const dots = el("span", "gap-dots", "⋯");
+        const range = el("span", "gap-range", `${token.from}–${token.to}${deliveredGap ? " ✓" : ""}`);
+        item.append(dots, range);
+        fragment.append(item);
+        continue;
+      }
+
+      const chunk = token.chunk;
+      const stateKey = STATE_META[chunk.state] ? chunk.state : "idle";
+      const info = STATE_META[stateKey];
+      const item = el("li", `chunk-tile state-${stateKey}`);
+      if (affected.includes(chunk.seq)) item.classList.add("is-current");
+      item.dataset.state = stateKey;
+      item.dataset.seq = String(chunk.seq);
+      const title = `Chunk ${chunk.seq}: ${info.label.toLowerCase()} — ${info.description}${chunk.flag ? ` (${chunk.flag.title})` : ""}`;
+      item.title = title;
+      item.setAttribute("aria-label", title);
+      item.innerHTML = `<span class="tile-inner" aria-hidden="true"><span class="tile-top"><span class="tile-icon">${iconSvg(info.icon)}</span><span class="tile-seq">${chunk.seq}</span></span><span class="tile-tag">${info.tag}</span></span>`;
+      const inner = item.querySelector(".tile-inner");
+      if (inner) inner.style.animation = "none";
+      fragment.append(item);
+    }
+    ui.chunkGrid.replaceChildren(fragment);
+  }
+
+  function renderEaq(model, meta) {
+    const fragment = document.createDocumentFragment();
+    const affected = meta ? meta.affected : [];
+
+    for (let slot = 0; slot < EAQ_WINDOW; slot += 1) {
+      const entry = model.eaq[slot];
+      const slotLi = document.createElement("li");
+      slotLi.className = "eaq-slot";
+      slotLi.dataset.slot = String(slot + 1);
+      if (!entry) {
+        slotLi.classList.add("is-empty");
+        slotLi.setAttribute("aria-label", `Slot ${slot + 1}, empty`);
+        const empty = el("span", "eaq-empty", "empty");
+        empty.setAttribute("aria-hidden", "true");
+        slotLi.append(empty);
+        fragment.append(slotLi);
+        continue;
+      }
+
+      const chunk = getChunk(model, entry.seq);
+      const stateKey = STATE_META[chunk ? chunk.state : "requested"] ? (chunk ? chunk.state : "requested") : "requested";
+      const info = STATE_META[stateKey];
+      const isMoved = !!(meta && meta.movement && meta.movement.seq === entry.seq);
+      const isCurrent = affected.includes(entry.seq) || isMoved;
+      slotLi.setAttribute(
+        "aria-label",
+        `Slot ${slot + 1}: chunk ${entry.seq}, ${info.label.toLowerCase()}, try ${entry.attempt}${entry.flag ? `, ${entry.flag.title}` : ""}${isMoved ? ", moved to tail" : ""}`
+      );
+      slotLi.title = slotLi.getAttribute("aria-label");
+
+      const item = document.createElement("div");
+      item.className = `eaq-item state-${stateKey}`;
+      if (isCurrent) item.classList.add("is-current");
+      if (entry.flag) item.classList.add("is-flagged");
+      if (meta && meta.eaqAdded === entry.seq) item.classList.add("is-new");
+      item.dataset.eaqSeq = String(entry.seq);
+      item.setAttribute("aria-hidden", "true");
+      item.style.animation = "none";
+      const glyph = iconSvg(info.icon);
+      const flag = entry.flag
+        ? `<span class="eaq-flag" title="${entry.flag.title}">${entry.flag.label}</span>`
+        : "";
+      item.innerHTML = `<span class="eaq-icon">${glyph}</span><span class="eaq-seq">${entry.seq}</span><span class="eaq-attempt">try ${entry.attempt}</span>${flag}`;
+      slotLi.append(item);
+      fragment.append(slotLi);
+    }
+
+    ui.eaqSlots.replaceChildren(fragment);
+    ui.eaqCount.textContent = `${model.eaq.length} / ${EAQ_WINDOW}`;
+    ui.eaqCount.dataset.state = model.eaq.length ? "requested" : "idle";
+
+    let note = "Oldest at left. Retries re-enter at the tail.";
+    if (meta && meta.movement) {
+      const move = meta.movement;
+      if (move.from !== move.to) {
+        note = `Chunk ${move.seq} moved from slot ${move.from + 1} to slot ${move.to + 1} (tail) as try ${move.attempt}.`;
+      } else {
+        note = `Chunk ${move.seq} re-entered slot ${move.to + 1} (tail) as try ${move.attempt}.`;
+      }
+    }
+    ui.eaqNote.textContent = note;
+    ui.eaqNote.classList.toggle("is-movement", !!(meta && meta.movement));
+  }
+
+  function rvScalar(value) {
+    if (value === null) return "null";
+    if (value === undefined) return "—";
+    if (typeof value === "boolean") return value ? "true" : "false";
+    if (typeof value === "number") return Number.isFinite(value) ? String(value) : "—";
+    if (typeof value === "string") return value;
+    return "—";
+  }
+
+  function setRvValue(node, value) {
+    if (!node) return;
+    node.textContent = rvScalar(value);
+    node.title = value === undefined ? "Not present in this snapshot" : "";
+  }
+
+  function renderReceiverState(evt) {
+    if (!ui.rvStatus) return;
+    const snapshot = snapshotFromEvent(evt);
+    let status = "Start";
+    let statusKind = "empty";
+    let message = "Step to an event to read its snapshot.";
+
+    if (viz.events.length === 0) {
+      status = "Unavailable · no events";
+      statusKind = "unavailable";
+      message = "No event state available.";
+    } else if (!viz.hasSnapshots) {
+      status = "Unavailable · legacy trace";
+      statusKind = "unavailable";
+      message = "Unavailable · legacy trace has no state snapshots.";
+    } else if (evt && !snapshot) {
+      status = evt.stateError ? "Unavailable · invalid snapshot" : "Unavailable · no snapshot";
+      statusKind = "unavailable";
+      message = evt.stateError
+        ? "Unavailable · snapshot JSON could not be read."
+        : "Unavailable · this event has no state snapshot.";
+    } else if (snapshot) {
+      status = "Snapshot";
+      statusKind = "live";
+    }
+
+    ui.rvStatus.textContent = status;
+    ui.rvStatus.dataset.state = statusKind;
+
+    if (!snapshot) {
+      setRvValue(ui.rvUna, undefined);
+      setRvValue(ui.rvNxt, undefined);
+      setRvValue(ui.rvAck, undefined);
+      setRvValue(ui.rvEnd, undefined);
+      setRvValue(ui.rvRto, undefined);
+      setRvValue(ui.rvSrtt, undefined);
+      setRvValue(ui.rvFreed, undefined);
+      ui.rvEaqBody.replaceChildren();
+      ui.rvEaqEmpty.textContent = message;
+      ui.rvEaqEmpty.hidden = false;
+      return;
+    }
+
+    setRvValue(ui.rvUna, snapshot.una);
+    setRvValue(ui.rvNxt, snapshot.nxt);
+    setRvValue(ui.rvAck, snapshot.ack);
+    setRvValue(ui.rvEnd, snapshot.end);
+    setRvValue(ui.rvRto, snapshot.rto_ms);
+    setRvValue(ui.rvSrtt, snapshot.srtt_ms);
+    setRvValue(ui.rvFreed, snapshot.freed);
+
+    const fragment = document.createDocumentFragment();
+    const entries = Array.isArray(snapshot.eaq) ? snapshot.eaq : [];
+    for (const entry of entries) {
+      const item = entry && typeof entry === "object" ? entry : {};
+      const row = el("tr", "rv-eaq-row");
+      if (item.seq !== undefined && item.seq !== null) row.dataset.seq = String(item.seq);
+      const seqCell = el("td", "rv-eaq-seq", rvScalar(item.seq));
+      seqCell.title = "SNACK.SEQ: sequence number of the requested data packet.";
+      const tsCell = el("td", "rv-eaq-ts", rvScalar(item.ts_ms));
+      tsCell.title = "SNACK.TS: SNACK (re)transmission time, ms relative to the trace.";
+      const rtxCell = el("td", "rv-eaq-rtx", rvScalar(item.rtx));
+      rtxCell.title = "SNACK.RTX: true marks SNACK.SEQ for retransmission ahead of RCV.NXT.";
+      if (item.rtx === true) rtxCell.classList.add("is-on");
+      const oooCell = el("td", "rv-eaq-ooo", rvScalar(item.ooo));
+      oooCell.title = "SNACK.OOO: out-of-order arrivals since this SNACK was sent.";
+      row.append(seqCell, tsCell, rtxCell, oooCell);
+      fragment.append(row);
+    }
+    ui.rvEaqBody.replaceChildren(fragment);
+    ui.rvEaqEmpty.textContent = entries.length
+      ? ""
+      : (Array.isArray(snapshot.eaq) ? "No pending EAQ entries." : "No EAQ data in snapshot.");
+    ui.rvEaqEmpty.hidden = entries.length > 0;
+  }
+
+  function renderViz({ evt, meta }) {
+    const total = viz.events.length;
+    if (!evt) {
+      ui.vizEventIndex.textContent =
+        total === 0 ? "No events" : `Start · 0 / ${total}`;
+      ui.vizEventTime.textContent = "—";
+      ui.vizEventText.textContent =
+        total === 0
+          ? "This trace has no events."
+          : "Start · no event selected. Press Play or Step forward.";
+      ui.vizEventRaw.textContent = "—";
+    } else {
+      ui.vizEventIndex.textContent = `Event ${viz.index + 1} / ${total}`;
+      ui.vizEventTime.textContent = evt.time ? `${evt.time} ms` : "—";
+      ui.vizEventText.textContent = describeEvent(evt, meta, viz.model);
+      ui.vizEventRaw.textContent = evt.message;
+    }
+    ui.vizRange.max = String(total);
+    ui.vizRange.value = String(viz.index + 1);
+    ui.vizRange.setAttribute(
+      "aria-valuetext",
+      viz.index < 0 ? "Start" : `Event ${viz.index + 1} of ${total}`
+    );
+
+    renderNodes(evt, meta);
+    renderBuffer(viz.model, meta);
+    renderEaq(viz.model, meta);
+    renderReceiverState(evt);
+  }
+
+  function refreshReplayGeometry() {
+    if (!viz.geometryDirty) return;
+    viz.laneWidths = {
+      DATA: ui.laneDataTrack ? ui.laneDataTrack.clientWidth : 0,
+      SNACK: ui.laneSnackTrack ? ui.laneSnackTrack.clientWidth : 0,
+    };
+    viz.laneHeights = {
+      DATA: ui.laneDataTrack ? ui.laneDataTrack.clientHeight : 0,
+      SNACK: ui.laneSnackTrack ? ui.laneSnackTrack.clientHeight : 0,
+    };
+    for (const node of viz.flights.values()) {
+      node._chipWidth = node.offsetWidth || node._chipWidth || 90;
+      node._chipHeight = node.offsetHeight || node._chipHeight || 18;
+    }
+    for (const node of viz.transfers.values()) {
+      node._chipWidth = node.offsetWidth || node._chipWidth || 90;
+      node._chipHeight = node.offsetHeight || node._chipHeight || 18;
+    }
+    viz.geometryDirty = false;
+  }
+
+  function applyLaneRows(rows) {
+    const safe = rows || { DATA: 1, SNACK: 1 };
+    if (ui.laneDataTrack) {
+      ui.laneDataTrack.style.setProperty("--lane-rows", String(Math.max(1, safe.DATA || 1)));
+    }
+    if (ui.laneSnackTrack) {
+      ui.laneSnackTrack.style.setProperty("--lane-rows", String(Math.max(1, safe.SNACK || 1)));
+    }
+  }
+
+  function layoutReplayRows() {
+    if (!viz.timeline) return;
+    const widths = {
+      DATA: ui.laneDataTrack ? ui.laneDataTrack.clientWidth : 0,
+      SNACK: ui.laneSnackTrack ? ui.laneSnackTrack.clientWidth : 0,
+    };
+    viz.timeline.laneRows = assignFlightRows(viz.timeline.flights, widths);
+    applyLaneRows(viz.timeline.laneRows);
+  }
+
+  function activeFlightsAt(time) {
+    const list = viz.timeline.flights;
+    let low = 0;
+    let high = list.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (list[mid].start <= time) low = mid + 1;
+      else high = mid;
+    }
+    const out = [];
+    const minStart = time - viz.timeline.maxFlightDuration - 1;
+    let scanned = 0;
+    for (let index = low - 1; index >= 0 && scanned < 160; index -= 1, scanned += 1) {
+      const flight = list[index];
+      if (flight.start < minStart) break;
+      if (time >= flight.start && time <= flight.end + 0.001) {
+        out.push(flight);
+        if (out.length >= REPLAY.maxFlights) break;
+      }
+    }
+    return out;
+  }
+
+  function activeTransfersAt(time) {
+    const list = viz.timeline.transfers;
+    let low = 0;
+    let high = list.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (list[mid].start <= time) low = mid + 1;
+      else high = mid;
+    }
+    const out = [];
+    let scanned = 0;
+    for (let index = low - 1; index >= 0 && scanned < 32; index -= 1, scanned += 1) {
+      const task = list[index];
+      if (task.start < time - REPLAY.transferMs - 1) break;
+      if (time >= task.start && time <= task.end + 0.001) {
+        out.push(task);
+        if (out.length >= REPLAY.maxTransfers) break;
+      }
+    }
+    return out;
+  }
+
+  function activeMovesAt(time) {
+    const list = viz.timeline.moves;
+    let low = 0;
+    let high = list.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (list[mid].start <= time) low = mid + 1;
+      else high = mid;
+    }
+    const out = new Map();
+    let scanned = 0;
+    for (let index = low - 1; index >= 0 && scanned < 24; index -= 1, scanned += 1) {
+      const move = list[index];
+      if (move.start < time - REPLAY.eaqMoveMs - 1) break;
+      if (time >= move.start && time < move.end) {
+        const previous = out.get(move.seq);
+        if (!previous || move.start > previous.start) out.set(move.seq, move);
+      }
+    }
+    return out;
+  }
+
+  function createFlightNode(flight) {
+    const isData = flight.kind === "DATA";
+    const lane = isData ? ui.laneDataTrack : ui.laneSnackTrack;
+    if (!lane) return null;
+    const laneWidth = viz.laneWidths[isData ? "DATA" : "SNACK"] || 0;
+    if (!laneWidth) return null;
+
+    const chip = document.createElement("span");
+    const compact = flight.concurrent || laneWidth < 420;
+    chip.className = `packet-chip packet-${flight.kind.toLowerCase()} status-${flight.status}${
+      compact ? " is-compact" : ""
+    }`;
+    chip.setAttribute("aria-hidden", "true");
+    chip.title = flight.label;
+    chip.append(el("span", "chip-seq", `#${flight.seq}`));
+    let markText = "";
+    let extraText = "";
+    if (flight.status === "lost") {
+      markText = "✕";
+      extraText = " dropped";
+    } else if (flight.status === "corrupt") {
+      markText = "!";
+      extraText = " bad CRC";
+    } else if (flight.status === "duplicate") {
+      markText = "×2";
+    } else {
+      extraText = ` · try ${flight.attempt}`;
+    }
+    if (markText) chip.append(el("span", "chip-mark", markText));
+    if (extraText) chip.append(el("span", "chip-extra", extraText));
+    chip.style.zIndex = String(3 + (flight.eventIndex % 3));
+    lane.append(chip);
+    chip._chipWidth = chip.offsetWidth || 90;
+    chip._chipHeight = chip.offsetHeight || 18;
+    return chip;
+  }
+
+  function flightOpacity(flight, progress) {
+    let fadeIn = replayClamp(progress / 0.04, 0, 1);
+    let fadeOut = 1;
+    if (flight.status === "lost" && progress > 0.78) {
+      fadeOut = replayClamp((1 - progress) / 0.22, 0, 1);
+    } else if (flight.status === "corrupt" && progress > 0.88) {
+      fadeOut = replayClamp((1 - progress) / 0.12, 0, 1);
+    } else if (flight.status === "duplicate" && progress > 0.92) {
+      fadeOut = replayClamp((1 - progress) / 0.08, 0, 1);
+    } else if (progress > 0.94) {
+      fadeOut = replayClamp((1 - progress) / 0.06, 0, 1);
+    }
+    return fadeIn * fadeOut;
+  }
+
+  function updateFlightNode(node, flight, time) {
+    const laneKey = flight.kind === "DATA" ? "DATA" : "SNACK";
+    const laneWidth = viz.laneWidths[laneKey] || 0;
+    const chipWidth = node._chipWidth || node.offsetWidth || 90;
+    const chipHeight = node._chipHeight || node.offsetHeight || 18;
+    const laneHeight = viz.laneHeights[laneKey] || 36;
+    const laneRows = (viz.timeline && viz.timeline.laneRows && viz.timeline.laneRows[laneKey]) || 1;
+    const stackHeight = (laneRows - 1) * CHIP_ROW_PITCH + chipHeight;
+    const y = (laneHeight - stackHeight) / 2 + (flight.row || 0) * CHIP_ROW_PITCH;
+    const travel = Math.max(0, laneWidth - chipWidth - 4);
+    const progress = replayClamp((time - flight.start) / (flight.end - flight.start), 0, 1);
+    const along = flight.rtl ? (1 - progress) * travel : progress * travel;
+    const x = 2 + along;
+    node.style.opacity = flightOpacity(flight, progress).toFixed(3);
+    node.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+  }
+
+  function renderPacketFlights(time) {
+    const active = activeFlightsAt(time);
+    const desired = new Set();
+    for (const flight of active) {
+      let node = viz.flights.get(flight.id);
+      if (!node) {
+        node = createFlightNode(flight);
+        if (!node) continue;
+        viz.flights.set(flight.id, node);
+      }
+      desired.add(flight.id);
+      updateFlightNode(node, flight, time);
+    }
+    for (const [id, node] of viz.flights) {
+      if (!desired.has(id)) {
+        node.remove();
+        viz.flights.delete(id);
+      }
+    }
+  }
+
+  function createTransferNode(task) {
+    const lane = ui.laneDataTrack;
+    if (!lane || !ui.vizPanel) return null;
+    const chip = document.createElement("span");
+    chip.className = "packet-chip packet-data packet-transfer";
+    chip.setAttribute("aria-hidden", "true");
+    chip.title = `DATA #${task.seq}`;
+    chip.append(el("span", "chip-seq", `#${task.seq}`));
+    chip.style.left = "0";
+    chip.style.top = "0";
+    chip.style.marginTop = "0";
+    chip.style.zIndex = "40";
+    chip.style.pointerEvents = "none";
+    ui.vizPanel.append(chip);
+    chip._chipWidth = chip.offsetWidth || 90;
+    chip._chipHeight = chip.offsetHeight || 18;
+    return chip;
+  }
+
+  function updateTransferNode(node, task, time) {
+    const target = ui.chunkGrid.querySelector(`.chunk-tile[data-seq="${task.seq}"]`);
+    if (!target || !ui.vizPanel || !ui.laneDataTrack) {
+      node.style.opacity = "0";
+      return;
+    }
+    const panelRect = ui.vizPanel.getBoundingClientRect();
+    const laneRect = ui.laneDataTrack.getBoundingClientRect();
+    const tileRect = target.getBoundingClientRect();
+    const progress = replayClamp((time - task.start) / (task.end - task.start), 0, 1);
+    const eased = progress * progress * (3 - 2 * progress);
+    const chipWidth = node._chipWidth || node.offsetWidth || 90;
+    const chipHeight = node._chipHeight || node.offsetHeight || 24;
+    const startX = laneRect.right - panelRect.left - chipWidth - 2;
+    const startY = laneRect.top - panelRect.top + laneRect.height / 2 - chipHeight / 2;
+    const endX = tileRect.left - panelRect.left + tileRect.width / 2 - chipWidth / 2;
+    const endY = tileRect.top - panelRect.top + tileRect.height / 2 - chipHeight / 2;
+    const controlX = startX + (endX - startX) * 0.68;
+    const controlY = startY + (endY - startY) * 0.16;
+    const inv = 1 - eased;
+    const x = inv * inv * startX + 2 * inv * eased * controlX + eased * eased * endX;
+    const y = inv * inv * startY + 2 * inv * eased * controlY + eased * eased * endY;
+    const fadeIn = replayClamp(progress / 0.08, 0, 1);
+    const fadeOut = progress > 0.92 ? replayClamp((1 - progress) / 0.08, 0, 1) : 1;
+    const scale = 1 - 0.16 * eased;
+    node.style.opacity = (fadeIn * fadeOut).toFixed(3);
+    node._baseX = x;
+    node._baseY = y;
+    node._scale = scale;
+    node.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+  }
+
+  function rectsOverlap(a, b) {
+    return (
+      a.x < b.x + b.w + 2 &&
+      a.x + a.w + 2 > b.x &&
+      a.y < b.y + b.h + 2 &&
+      a.y + a.h + 2 > b.y
+    );
+  }
+
+  function resolveTransferPositions(nodes) {
+    if (!nodes.length || !ui.vizPanel) return;
+    const panel = ui.vizPanel.getBoundingClientRect();
+    const obstacles = [];
+    for (const node of viz.flights.values()) {
+      if (parseFloat(node.style.opacity) <= 0.05) continue;
+      const rect = node.getBoundingClientRect();
+      obstacles.push({
+        x: rect.left - panel.left,
+        y: rect.top - panel.top,
+        w: rect.width,
+        h: rect.height,
+      });
+    }
+    const placed = [];
+    for (const node of nodes) {
+      const w = node._chipWidth || node.offsetWidth || 24;
+      const h = node._chipHeight || node.offsetHeight || 18;
+      const scale = node._scale || 1;
+      const sw = w * scale;
+      const sh = h * scale;
+      const baseX = node._baseX + (w - sw) / 2;
+      const baseY = node._baseY + (h - sh) / 2;
+      let chosenX = baseX;
+      let chosenY = baseY;
+      for (const offset of [0, 22, -22, 44, -44, 66, -66, 88, -88]) {
+        const y = Math.max(1, Math.min(panel.height - sh - 1, baseY + offset));
+        const rect = { x: baseX, y, w: sw, h: sh };
+        if (!obstacles.some((item) => rectsOverlap(rect, item)) && !placed.some((item) => rectsOverlap(rect, item))) {
+          chosenY = y;
+          break;
+        }
+      }
+      placed.push({ x: chosenX, y: chosenY, w: sw, h: sh });
+      node.style.transform = `translate3d(${(chosenX - (w - sw) / 2).toFixed(2)}px, ${(
+        chosenY - (h - sh) / 2
+      ).toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+    }
+  }
+
+  function renderTransfers(time) {
+    const active = activeTransfersAt(time);
+    const desired = new Set();
+    const activeNodes = [];
+    for (const task of active) {
+      let node = viz.transfers.get(task.id);
+      if (!node) {
+        node = createTransferNode(task);
+        if (!node) continue;
+        viz.transfers.set(task.id, node);
+      }
+      desired.add(task.id);
+      updateTransferNode(node, task, time);
+      if (parseFloat(node.style.opacity) > 0.001) activeNodes.push(node);
+    }
+    resolveTransferPositions(activeNodes);
+    for (const [id, node] of viz.transfers) {
+      if (!desired.has(id)) {
+        node.remove();
+        viz.transfers.delete(id);
+      }
+    }
+  }
+
+  function applyEaqMotion(time) {
+    if (!ui.eaqSlots) return;
+    const activeBySeq = activeMovesAt(time);
+    for (const item of ui.eaqSlots.querySelectorAll(".eaq-item[data-eaq-seq]")) {
+      const seq = Number(item.dataset.eaqSeq);
+      const move = activeBySeq.get(seq);
+      let transform = "";
+      if (move && move.from !== move.to) {
+        const fromSlot = ui.eaqSlots.querySelector(`.eaq-slot[data-slot="${move.from + 1}"]`);
+        const toSlot = item.closest(".eaq-slot");
+        if (fromSlot && toSlot) {
+          const fromRect = fromSlot.getBoundingClientRect();
+          const toRect = toSlot.getBoundingClientRect();
+          const progress = replayClamp((time - move.start) / (move.end - move.start), 0, 1);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          const dx = (fromRect.left - toRect.left) * (1 - eased);
+          const dy = (fromRect.top - toRect.top) * (1 - eased);
+          transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`;
+        }
+      }
+      if (item._replayMove !== transform) {
+        item.style.transform = transform;
+        item._replayMove = transform;
+      }
+    }
+  }
+
+  function renderMotion() {
+    if (!viz.timeline) return;
+    if (prefersReducedMotion()) {
+      clearPacketLayer();
+      clearEaqTransforms();
+      return;
+    }
+    refreshReplayGeometry();
+    renderPacketFlights(viz.time);
+    renderTransfers(viz.time);
+    applyEaqMotion(viz.time);
+  }
+
+  function findEventIndexAt(time) {
+    const schedule = viz.timeline ? viz.timeline.schedule : [];
+    let low = 0;
+    let high = schedule.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (schedule[mid] <= time + 0.001) low = mid + 1;
+      else high = mid;
+    }
+    return low - 1;
+  }
+
+  function rebuildStateForIndex(index) {
+    const total = viz.events.length;
+    const clamped = Math.max(-1, Math.min(total - 1, Math.trunc(index)));
+    viz.model = newModel(viz.chunkCount);
+    viz.index = -1;
+    let evt = null;
+    let meta = null;
+    for (let i = 0; i <= clamped; i += 1) {
+      evt = viz.events[i];
+      meta = applyEvent(viz.model, evt);
+      viz.index = i;
+    }
+    viz.model.nextDelivery = Math.min(viz.model.nextDelivery, viz.model.chunkCount);
+    renderViz({ evt, meta });
+  }
+
+  function syncStateToTime(time) {
+    if (!viz.timeline || !viz.events.length) return false;
+    const schedule = viz.timeline.schedule;
+    const currentStart = viz.index >= 0 ? schedule[viz.index] : -Infinity;
+    if (time + 0.001 < currentStart) {
+      rebuildStateForIndex(findEventIndexAt(time));
+      return true;
+    }
+    let changed = false;
+    let meta = null;
+    while (
+      viz.index + 1 < viz.events.length &&
+      schedule[viz.index + 1] <= time + 0.001
+    ) {
+      viz.index += 1;
+      meta = applyEvent(viz.model, viz.events[viz.index]);
+      changed = true;
+    }
+    if (changed) {
+      renderViz({ evt: viz.events[viz.index], meta });
+    }
+    return changed;
+  }
+
+  function isReplayAtStart() {
+    return viz.index < 0 && viz.time <= 0.01;
+  }
+
+  function isReplayAtEnd() {
+    return (
+      viz.events.length > 0 &&
+      viz.index >= viz.events.length - 1 &&
+      viz.time >= viz.timeline.lastEventTime - 0.01
+    );
+  }
+
+  function updatePlayUI() {
+    let label = "Play";
+    if (viz.playing) label = "Pause";
+    else if (isReplayAtEnd()) label = "Replay";
+    else if (!isReplayAtStart()) label = "Resume";
+    ui.vizPlayLabel.textContent = label;
+    ui.vizPlayIcon.innerHTML = iconSvg(viz.playing ? "pause" : "play");
+    ui.vizPlay.setAttribute("aria-label", `${label} trace`);
+    ui.vizPlay.title = label;
+    ui.vizPanel.classList.toggle("is-playing", viz.playing);
+    ui.vizEventText.setAttribute("aria-live", viz.playing ? "off" : "polite");
+  }
+
+  function settleReplayClock(now) {
+    if (!viz.playing || !viz.timeline) return viz.time;
+    const elapsed = Math.max(0, now - viz.anchorPerf);
+    viz.time = Math.min(
+      viz.timeline.endTime,
+      viz.anchorTime + elapsed * (viz.speed || 1)
+    );
+    return viz.time;
+  }
+
+  function frameReplay(now) {
+    viz.raf = null;
+    if (!viz.playing) return;
+    settleReplayClock(now);
+    syncStateToTime(viz.time);
+    renderMotion();
+    if (!viz.timeline || viz.time >= viz.timeline.endTime - 0.0001) {
+      viz.playing = false;
+      updatePlayUI();
+      return;
+    }
+    viz.raf = requestAnimationFrame(frameReplay);
+  }
+
+  function pausePlayback() {
+    const wasPlaying = viz.playing;
+    const now = performance.now();
+    settleReplayClock(now);
+    if (viz.raf !== null) {
+      cancelAnimationFrame(viz.raf);
+      viz.raf = null;
+    }
+    if (wasPlaying) {
+      viz.playing = false;
+      syncStateToTime(viz.time);
+      renderMotion();
+      updatePlayUI();
+    }
+  }
+
+  function resetReplay() {
+    pausePlayback();
+    clearPacketLayer();
+    clearEaqTransforms();
+    viz.time = 0;
+    rebuildStateForIndex(-1);
+    renderMotion();
+    updatePlayUI();
+  }
+
+  function goTo(newIndex) {
+    pausePlayback();
+    const total = viz.events.length;
+    const clamped = Math.max(-1, Math.min(total - 1, Math.trunc(newIndex)));
+    const schedule = viz.timeline ? viz.timeline.schedule : [];
+    viz.time =
+      clamped < 0 || !schedule.length
+        ? 0
+        : schedule[clamped] + REPLAY.stepEpsilon;
+    rebuildStateForIndex(clamped);
+    renderMotion();
+    updatePlayUI();
+  }
+
+  function startPlaying() {
+    if (!viz.events.length) return;
+    if (viz.playing) return;
+    if (isReplayAtEnd()) resetReplay();
+    const now = performance.now();
+    viz.anchorPerf = now;
+    viz.anchorTime = viz.time;
+    viz.playing = true;
+    updatePlayUI();
+    if (viz.raf !== null) cancelAnimationFrame(viz.raf);
+    viz.raf = requestAnimationFrame(frameReplay);
+  }
+
+  function setReplaySpeed(raw) {
+    const value = Number(raw);
+    const next = Number.isFinite(value) && value > 0 ? value : 1;
+    const now = performance.now();
+    const wasPlaying = viz.playing;
+    settleReplayClock(now);
+    if (wasPlaying) {
+      syncStateToTime(viz.time);
+      renderMotion();
+    }
+    viz.anchorPerf = now;
+    viz.anchorTime = viz.time;
+    viz.speed = next;
+  }
+
+  function loadTraceIntoViz(options) {
+    const {
+      caseName,
+      events,
+      chunkCount,
+      sourceKind,
+      label,
+      note,
+      autoplay = false,
+      startIndex = -1,
+    } = options;
+    pausePlayback();
+    clearPacketLayer();
+    clearEaqTransforms();
+    viz.events = events;
+    viz.hasSnapshots = events.some((evt) => !!snapshotFromEvent(evt));
+    viz.chunkCount = Math.max(0, chunkCount);
+    viz.caseName = caseName;
+    viz.sourceKind = sourceKind;
+    viz.model = newModel(viz.chunkCount);
+    viz.index = -1;
+    viz.timeline = buildReplayTimeline(events, viz.chunkCount);
+    layoutReplayRows();
+    viz.geometryDirty = true;
+    setSource(label, note, sourceKind);
+    ui.vizRange.max = String(events.length);
+    const start = Math.max(-1, Math.min(startIndex, events.length - 1));
+    const schedule = viz.timeline.schedule;
+    viz.time = start >= 0 && schedule.length ? schedule[start] + REPLAY.stepEpsilon : 0;
+    rebuildStateForIndex(start);
+    renderMotion();
+    updatePlayUI();
+    if (autoplay && events.length) startPlaying();
+  }
+
+  function previewChunkCount(events) {
+    const chunkSize =
+      (app.config && app.config.protocol && app.config.protocol.chunk_size) || 1024;
+    return Math.max(
+      Math.ceil(PREVIEW.bytes / chunkSize),
+      maxSeqIn(events) + 1
+    );
+  }
+
+  function loadPreview() {
+    const events = parseTrace(PREVIEW_TRACE);
+    loadTraceIntoViz({
+      caseName: PREVIEW.caseName,
+      events,
+      chunkCount: previewChunkCount(events),
+      sourceKind: "preview",
+      label: PREVIEW.label,
+      note: PREVIEW.note,
+      autoplay: false,
+      startIndex: PREVIEW.startIndex,
+    });
+  }
+
+  function bindVizEvents() {
+    if (ui.nodeSender) ui.nodeSender.style.animation = "none";
+    if (ui.nodeReceiver) ui.nodeReceiver.style.animation = "none";
+
+    ui.vizRestart.addEventListener("click", () => {
+      resetReplay();
+    });
+
+    ui.vizPrev.addEventListener("click", () => {
+      if (viz.index > -1) goTo(viz.index - 1);
+    });
+
+    ui.vizNext.addEventListener("click", () => {
+      if (viz.index < viz.events.length - 1) goTo(viz.index + 1);
+    });
+
+    ui.vizPlay.addEventListener("click", () => {
+      if (viz.playing) pausePlayback();
+      else startPlaying();
+    });
+
+    const handleSpeed = () => setReplaySpeed(ui.vizSpeed.value);
+    ui.vizSpeed.addEventListener("change", handleSpeed);
+    ui.vizSpeed.addEventListener("input", handleSpeed);
+
+    ui.vizRange.addEventListener("input", () => {
+      pausePlayback();
+      const value = Number(ui.vizRange.value);
+      goTo(Number.isFinite(value) ? value - 1 : -1);
+    });
+
+    window.addEventListener("resize", () => {
+      layoutReplayRows();
+      viz.geometryDirty = true;
+      if (!viz.playing) renderMotion();
+    });
+    if (window.matchMedia) {
+      const query = window.matchMedia(REDUCED_MOTION_QUERY);
+      const onChange = () => renderMotion();
+      if (typeof query.addEventListener === "function") query.addEventListener("change", onChange);
+      else if (typeof query.addListener === "function") query.addListener(onChange);
+    }
+
+    // CRC vs. ordered delivery tooltip: hover, focus, click/tap, Escape.
+    const wrap = ui.crcInfo;
+    const button = ui.crcInfoBtn;
+    let pinned = false;
+    const setOpen = (open) => {
+      wrap.classList.toggle("is-open", open);
+      button.setAttribute("aria-expanded", String(open));
+    };
+    wrap.addEventListener("pointerenter", () => setOpen(true));
+    wrap.addEventListener("pointerleave", () => {
+      if (!pinned) setOpen(false);
+    });
+    wrap.addEventListener("focusin", () => setOpen(true));
+    wrap.addEventListener("focusout", (event) => {
+      if (!wrap.contains(event.relatedTarget)) {
+        pinned = false;
+        setOpen(false);
+      }
+    });
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      pinned = !pinned;
+      setOpen(pinned);
+    });
+    wrap.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        pinned = false;
+        setOpen(false);
+        button.focus();
+      }
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (!wrap.contains(event.target)) {
+        pinned = false;
+        setOpen(false);
+      }
+    });
+  }
+
+  /* -------------------------------------------------------------------
+   * Simulation UI (config, upload, run, results, downloads)
+   * ----------------------------------------------------------------- */
+
+  function setRunStatus(status, text) {
+    ui.runProgress.dataset.status = status;
+    ui.statusText.textContent = text;
+  }
+
+  function setProgress(completed, total, percent) {
+    const safeTotal = Math.max(0, Number(total) || 0);
+    const safeCompleted = Math.max(0, Number(completed) || 0);
+    const safePercent = Math.max(0, Math.min(100, Math.round(percent)));
+    ui.progressFill.style.width = `${safePercent}%`;
+    ui.progressCount.textContent = `${safeCompleted} / ${safeTotal}`;
+    ui.progressTrack.setAttribute("aria-valuenow", String(safePercent));
+    ui.progressTrack.setAttribute(
+      "aria-valuetext",
+      `${safeCompleted} of ${safeTotal} scenarios`
+    );
+  }
+
+  function setConsolePanel(state, label) {
+    ui.consolePanel.hidden = false;
+    ui.consolePanel.classList.toggle("is-running", state === "running");
+    ui.consolePanel.classList.toggle("is-succeeded", state === "succeeded");
+    ui.consolePanel.classList.toggle("is-failed", state === "failed");
+    ui.consoleState.textContent = label;
+  }
+
+  function updateRunButton(running) {
+    app.running = running;
+    ui.runButton.disabled = running || !app.config;
+    ui.runButton.textContent = running ? "Running simulation…" : "Run simulation";
+  }
+
+  function applyConfig(config) {
+    ui.linkRate.textContent = config.link.data_rate;
+    ui.linkDelay.textContent = config.link.delay;
+    ui.senderAddr.textContent = config.link.sender;
+    ui.receiverAddr.textContent = config.link.receiver;
+
+    const specs = [
+      ["Chunk size", `${config.protocol.chunk_size} B`],
+      ["Request window", `${config.protocol.window}`],
+      ["Initial RTO", `${config.protocol.rto_ms} ms`],
+      ["Max retries", `${config.protocol.max_retries}`],
+    ];
+    ui.specGrid.replaceChildren();
+    for (const [label, value] of specs) {
+      const item = el("div", "spec-item");
+      item.append(el("dt", "", label), el("dd", "", value));
+      ui.specGrid.append(item);
+    }
+
+    ui.fileLimit.textContent = ` Limit ${formatBytes(config.max_input_bytes)}.`;
+
+    const allCase = config.all_case || "all";
+    const names = [allCase, ...config.cases];
+    ui.sceneList.replaceChildren();
+    for (const [index, name] of names.entries()) {
+      const copy = caseCopy(name);
+      const option = el(
+        "label",
+        `scene-option${name === allCase ? " is-wide" : ""}`
+      );
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "run-case";
+      input.value = name;
+      input.checked = index === 0;
+
+      const indicator = el("span", "scene-indicator");
+      indicator.setAttribute("aria-hidden", "true");
+
+      const copyBox = el("span", "scene-copy");
+      const title = el("span", "scene-title");
+      title.append(el("span", "", copy.title));
+      copyBox.append(title, el("span", "scene-desc", copy.description));
+
+      option.append(input, indicator, copyBox);
+      ui.sceneList.append(option);
+    }
+    ui.runButton.disabled = false;
+  }
+
+  function setSelectedFile(file) {
+    if (!file) {
+      clearSelectedFile();
+      return;
+    }
+    if (app.config && file.size > app.config.max_input_bytes) {
+      showToast(
+        `File size exceeds the limit (${formatBytes(app.config.max_input_bytes)}).`
+      );
+      clearSelectedFile();
+      return;
+    }
+    app.selectedFile = file;
+    ui.fileChosen.hidden = false;
+    ui.fileChosenName.textContent = file.name || "input.bin";
+    ui.fileChosenSize.textContent = formatBytes(file.size);
+  }
+
+  function clearSelectedFile() {
+    app.selectedFile = null;
+    ui.fileInput.value = "";
+    ui.fileChosen.hidden = true;
+    ui.fileChosenName.textContent = "";
+    ui.fileChosenSize.textContent = "";
+  }
+
+  function readFileBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === "string" ? reader.result : "";
+        const comma = result.indexOf(",");
+        resolve(comma >= 0 ? result.slice(comma + 1) : "");
+      };
+      reader.onerror = () => reject(new Error("Could not read the input file."));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function resetForRun() {
+    app.traceRequest += 1;
+    pausePlayback();
+    clearPacketLayer();
+    clearEaqTransforms();
+    app.resultsByCase = {};
+    ui.results.hidden = true;
+    ui.resultActions.replaceChildren();
+    ui.readout.replaceChildren();
+    ui.resultBody.replaceChildren();
+    ui.traceSelect.replaceChildren();
+    ui.traceMeta.replaceChildren();
+    ui.traceView.replaceChildren();
+    ui.consolePanel.hidden = false;
+    ui.consolePanel.classList.remove("is-running", "is-succeeded", "is-failed");
+    ui.consoleState.textContent = "Preparing";
+    ui.console.textContent = "";
+    ui.topology.classList.remove("is-running");
+    setProgress(0, 0, 0);
+    setRunStatus("preparing", "Preparing file…");
+    loadPreview();
+  }
+
+  async function startRun() {
+    if (app.running || !app.config) return;
+    const selected = ui.sceneList.querySelector('input[name="run-case"]:checked');
+    const caseName = selected ? selected.value : app.config.all_case || "all";
+
+    updateRunButton(true);
+    app.activeRunId = null;
+    app.pollFailures = 0;
+    if (app.pollTimer) {
+      clearTimeout(app.pollTimer);
+      app.pollTimer = null;
+    }
+    resetForRun();
+
+    try {
+      let input = null;
+      if (app.selectedFile) {
+        setRunStatus("preparing", "Reading input file…");
+        const content = await readFileBase64(app.selectedFile);
+        input = {
+          name: app.selectedFile.name || "input.bin",
+          content_base64: content,
+        };
+        setRunStatus("preparing", "Sending request to server…");
+      }
+      const run = await api("/api/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ case: caseName, input }),
+      });
+      app.activeRunId = run.id;
+      app.runId = run.id;
+      app.runCase = run.case;
+      renderRunState(run);
+      schedulePoll(200);
+    } catch (error) {
+      updateRunButton(false);
+      setRunStatus("failed", "Run failed to start");
+      setProgress(0, 0, 0);
+      setConsolePanel("failed", "Error");
+      ui.console.textContent = error.message;
+      showToast(error.message);
+    }
+  }
+
+  function renderRunState(run) {
+    const shouldStick =
+      ui.console.scrollHeight - ui.console.scrollTop - ui.console.clientHeight < 32;
+    const logs = Array.isArray(run.logs) ? run.logs : [];
+    ui.console.textContent = logs.length ? logs.join("\n") : "";
+    if (shouldStick) ui.console.scrollTop = ui.console.scrollHeight;
+
+    const total = Number(run.total_cases) || 0;
+    const completed = Array.isArray(run.completed_cases)
+      ? run.completed_cases.length
+      : 0;
+    const status = run.status;
+
+    if (status === "queued") {
+      setRunStatus("queued", "Queued");
+      setProgress(completed, total, total ? (completed / total) * 100 : 0);
+      setConsolePanel("running", "Queued");
+      ui.topology.classList.remove("is-running");
+    } else if (status === "running") {
+      setRunStatus("running", "Simulating");
+      setProgress(completed, total, total ? (completed / total) * 100 : 0);
+      setConsolePanel("running", "Running");
+      ui.topology.classList.add("is-running");
+    } else if (status === "succeeded") {
+      const done = Array.isArray(run.results) ? run.results.length : completed;
+      setRunStatus("succeeded", "Run completed");
+      setProgress(done, total || done, 100);
+      setConsolePanel("succeeded", "Done");
+      ui.topology.classList.remove("is-running");
+    } else {
+      setRunStatus("failed", `Run failed: ${run.error || "Unknown error"}`);
+      setProgress(completed, total, total ? (completed / total) * 100 : 0);
+      setConsolePanel("failed", "Error");
+      ui.topology.classList.remove("is-running");
+    }
+  }
+
+  function schedulePoll(delay) {
+    if (app.pollTimer) clearTimeout(app.pollTimer);
+    app.pollTimer = setTimeout(pollRun, delay);
+  }
+
+  async function pollRun() {
+    app.pollTimer = null;
+    const runId = app.activeRunId;
+    if (!runId) return;
+    try {
+      const run = await api(`/api/runs/${encodeURIComponent(runId)}`);
+      if (runId !== app.activeRunId) return;
+      app.pollFailures = 0;
+      renderRunState(run);
+      if (run.status === "queued" || run.status === "running") {
+        schedulePoll(400);
+        return;
+      }
+      finishRun(run);
+    } catch (error) {
+      if (runId !== app.activeRunId) return;
+      app.pollFailures += 1;
+      if (app.pollFailures >= 3) {
+        app.activeRunId = null;
+        updateRunButton(false);
+        setRunStatus("failed", "Connection to server lost");
+        setConsolePanel("failed", "Error");
+        showToast(error.message);
+        return;
+      }
+      showToast("Could not connect to server; retrying…");
+      schedulePoll(1200);
+    }
+  }
+
+  function finishRun(run) {
+    updateRunButton(false);
+    if (run.status === "succeeded") {
+      renderResults(run);
+    }
+  }
+
+  function downloadLink(runId, name, label) {
+    const anchor = el("a", "download-link", label);
+    anchor.href = fileUrl(runId, name);
+    anchor.setAttribute("download", name);
+    return anchor;
+  }
+
+  function renderResults(run) {
+    const results = Array.isArray(run.results) ? run.results : [];
+    const files = Array.isArray(run.files) ? run.files : [];
+    const fileNames = new Set(files.map((file) => file.name));
+    const allCase = (app.config && app.config.all_case) || "all";
+    const scopeTitle =
+      run.case === allCase ? caseCopy(allCase).title : caseCopy(run.case).title;
+    const inputLabel = run.input_name
+      ? `file “${run.input_name}”`
+      : "built-in sample";
+
+    app.runId = run.id;
+    app.runCase = run.case;
+    app.resultsByCase = {};
+    for (const item of results) app.resultsByCase[item.case] = item;
+
+    ui.results.hidden = false;
+    ui.resultsSubtitle.textContent = `${scopeTitle} · ${inputLabel}`;
+
+    ui.resultActions.replaceChildren();
+    if (fileNames.has("summary.json")) {
+      ui.resultActions.append(
+        downloadLink(run.id, "summary.json", "Download summary.json")
+      );
+    }
+    if (fileNames.has("input.bin")) {
+      ui.resultActions.append(
+        downloadLink(run.id, "input.bin", "Download input file")
+      );
+    } else if (fileNames.has("original.bin")) {
+      ui.resultActions.append(
+        downloadLink(run.id, "original.bin", "Download original.bin")
+      );
+    }
+
+    const totalElapsed = results.reduce(
+      (sum, item) => sum + (Number(item.elapsed_ms) || 0),
+      0
+    );
+    const totalRetries = results.reduce(
+      (sum, item) => sum + (Number(item.retries) || 0),
+      0
+    );
+    const totalDuplicates = results.reduce(
+      (sum, item) => sum + (Number(item.duplicates_ignored) || 0),
+      0
+    );
+    const bytes = results.length ? Number(results[0].bytes) || 0 : 0;
+    const metrics = [
+      { label: "Bytes recovered", value: formatNumber(bytes), unit: "B" },
+      {
+        label: "Successful scenarios",
+        value: formatNumber(results.length),
+        unit: `/ ${formatNumber(run.total_cases)}`,
+      },
+      { label: "Total time", value: formatMs(totalElapsed), unit: "ms" },
+      { label: "Total retries", value: formatNumber(totalRetries), unit: "" },
+      {
+        label: "Duplicates ignored",
+        value: formatNumber(totalDuplicates),
+        unit: "",
+      },
+    ];
+    ui.readout.replaceChildren();
+    for (const metric of metrics) {
+      const item = el("div", "readout-item");
+      item.setAttribute("role", "listitem");
+      item.append(el("span", "readout-label", metric.label));
+      const value = el("strong", "readout-value", metric.value);
+      if (metric.unit) value.append(el("small", "", metric.unit));
+      item.append(value);
+      ui.readout.append(item);
+    }
+
+    ui.resultBody.replaceChildren();
+    const maxElapsed = results.reduce(
+      (highest, item) => Math.max(highest, Number(item.elapsed_ms) || 0),
+      0
+    );
+    for (const result of results) {
+      const row = document.createElement("tr");
+
+      const caseCell = el("div", "case-cell");
+      caseCell.append(
+        el("strong", "", result.case),
+        el("span", "", caseCopy(result.case).title)
+      );
+      const caseColumn = document.createElement("td");
+      caseColumn.append(caseCell);
+      row.append(caseColumn);
+
+      const timeColumn = document.createElement("td");
+      const timeCell = el("div", "time-cell");
+      timeCell.append(el("span", "time-value", formatMs(result.elapsed_ms)));
+      const miniBar = el("span", "mini-bar");
+      miniBar.setAttribute("aria-hidden", "true");
+      const miniFill = el("span");
+      const elapsed = Number(result.elapsed_ms) || 0;
+      miniFill.style.width = `${
+        maxElapsed > 0 ? Math.max(3, (elapsed / maxElapsed) * 100) : 0
+      }%`;
+      miniBar.append(miniFill);
+      timeCell.append(miniBar);
+      timeColumn.append(timeCell);
+      row.append(timeColumn);
+
+      row.append(el("td", "num", formatNumber(result.order_retries)));
+      row.append(el("td", "num", formatNumber(result.timeout_retries)));
+      row.append(el("td", "num", formatNumber(result.retries)));
+      row.append(el("td", "num", formatNumber(result.duplicates_ignored)));
+      row.append(el("td", "num", formatNumber(result.corrupted_ignored)));
+      const drops = result.device_drops || {};
+      row.append(
+        el(
+          "td",
+          "drop-cell",
+          `SNACK ${Number(drops.SNACK) || 0} / DATA ${Number(drops.DATA) || 0}`
+        )
+      );
+
+      const matchColumn = document.createElement("td");
+      matchColumn.append(
+        el(
+          "span",
+          `match-badge${result.byte_equal ? "" : " is-mismatch"}`,
+          result.byte_equal ? "✓ Exact match" : "✕ Mismatch"
+        )
+      );
+      row.append(matchColumn);
+
+      const filesColumn = document.createElement("td");
+      const links = el("div", "file-links");
+      const receivedFile =
+        result.received_file || `${result.case}.received.bin`;
+      if (fileNames.has(receivedFile)) {
+        const anchor = el("a", "table-link", "Download file");
+        anchor.href = fileUrl(run.id, receivedFile);
+        anchor.setAttribute("download", receivedFile);
+        links.append(anchor);
+      }
+      const traceFile = result.trace_file || `${result.case}.trace`;
+      if (fileNames.has(traceFile)) {
+        const button = el("button", "table-link", "Replay trace");
+        button.type = "button";
+        button.addEventListener("click", () => {
+          ui.traceSelect.value = result.case;
+          loadTrace(result.case);
+          const reduceMotion = prefersReducedMotion();
+          ui.vizPanel.scrollIntoView({
+            block: "start",
+            behavior: reduceMotion ? "auto" : "smooth",
+          });
+        });
+        links.append(button);
+      }
+      filesColumn.append(links);
+      row.append(filesColumn);
+      ui.resultBody.append(row);
+    }
+
+    const traceCases = results
+      .map((item) => item.case)
+      .filter((name) => fileNames.has(`${name}.trace`));
+    ui.traceSelect.replaceChildren();
+    if (traceCases.length === 0) {
+      ui.traceSelect.disabled = true;
+      const option = el("option", "", "No event trace");
+      option.value = "";
+      ui.traceSelect.append(option);
+      ui.traceMeta.replaceChildren();
+      ui.traceView.replaceChildren(
+        el("div", "trace-empty", "No .trace file was recorded for this run.")
+      );
+      return;
+    }
+    ui.traceSelect.disabled = false;
+    for (const name of traceCases) {
+      const option = el("option", "", name);
+      option.value = name;
+      ui.traceSelect.append(option);
+    }
+    ui.traceSelect.value = traceCases[0];
+    loadTrace(traceCases[0]);
+  }
+
+  function renderTraceLog(caseName, events) {
+    const fragment = document.createDocumentFragment();
+    for (const evt of events) {
+      const row = el("div", `trace-line trace-${eventKind(evt)}`);
+      row.append(
+        el("span", "trace-time", evt.time ? `${evt.time} ms` : ""),
+        el("span", "trace-msg", evt.message)
+      );
+      fragment.append(row);
+    }
+    if (events.length === 0) {
+      fragment.append(el("div", "trace-empty", "Event trace file is empty."));
+    }
+    ui.traceMeta.replaceChildren(
+      el("strong", "", `${caseName}.trace`),
+      el("span", "", `${formatNumber(events.length)} events`)
+    );
+    ui.traceView.replaceChildren(fragment);
+    ui.traceView.scrollTop = 0;
+  }
+
+  function renderTrace(caseName, text) {
+    const events = parseTrace(text);
+    renderTraceLog(caseName, events);
+    const chunkSize =
+      (app.config && app.config.protocol && app.config.protocol.chunk_size) || 1024;
+    const result = app.resultsByCase[caseName];
+    const byteCount = result ? Number(result.bytes) || 0 : 0;
+    let chunkCount = byteCount > 0 ? Math.ceil(byteCount / chunkSize) : 0;
+    chunkCount = Math.max(chunkCount, maxSeqIn(events) + 1);
+    loadTraceIntoViz({
+      caseName,
+      events,
+      chunkCount,
+      sourceKind: "trace",
+      label: `Trace · ${caseName}`,
+      note: `Actual trace · ${formatNumber(events.length)} events`,
+      autoplay: !prefersReducedMotion(),
+      startIndex: -1,
+    });
+  }
+
+  async function loadTrace(caseName) {
+    const runId = app.runId;
+    if (!runId || !caseName) return;
+    const request = ++app.traceRequest;
+    pausePlayback();
+    clearPacketLayer();
+    clearEaqTransforms();
+    ui.traceMeta.replaceChildren(el("span", "", "Loading…"));
+    ui.traceView.replaceChildren(
+      el("div", "trace-empty", "Reading event trace file…")
+    );
+    try {
+      const response = await fetch(fileUrl(runId, `${caseName}.trace`), {
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const text = await response.text();
+      if (request !== app.traceRequest) return;
+      renderTrace(caseName, text);
+    } catch (error) {
+      if (request !== app.traceRequest) return;
+      ui.traceMeta.replaceChildren(el("span", "", `${caseName}.trace`));
+      ui.traceView.replaceChildren(
+        el(
+          "div",
+          "trace-empty",
+          `Could not load event trace (${error.message}).`
+        )
+      );
+    }
+  }
+
+  function bindEvents() {
+    ui.fileInput.addEventListener("change", () => {
+      const file = ui.fileInput.files && ui.fileInput.files[0];
+      setSelectedFile(file || null);
+    });
+    ui.fileClear.addEventListener("click", clearSelectedFile);
+
+    for (const type of ["dragenter", "dragover"]) {
+      ui.fileField.addEventListener(type, (event) => {
+        event.preventDefault();
+        ui.fileField.classList.add("is-dragging");
+      });
+    }
+    for (const type of ["dragleave", "dragend", "drop"]) {
+      ui.fileField.addEventListener(type, (event) => {
+        event.preventDefault();
+        ui.fileField.classList.remove("is-dragging");
+      });
+    }
+    ui.fileField.addEventListener("drop", (event) => {
+      const files = event.dataTransfer && event.dataTransfer.files;
+      if (files && files[0]) setSelectedFile(files[0]);
+    });
+
+    ui.runButton.addEventListener("click", startRun);
+    ui.traceSelect.addEventListener("change", () => {
+      if (ui.traceSelect.value) loadTrace(ui.traceSelect.value);
+    });
+  }
+
+  async function init() {
+    bindVizEvents();
+    loadPreview();
+    bindEvents();
+    try {
+      const config = await api("/api/config");
+      app.config = config;
+      applyConfig(config);
+      setConnection("ready", "Server ready");
+    } catch (error) {
+      setConnection("error", "Server unavailable");
+      setRunStatus("failed", "Server unavailable");
+      ui.sceneList.replaceChildren(
+        el(
+          "p",
+          "scene-error",
+          "Could not fetch configuration. Start src/server.py and reload."
+        )
+      );
+      showToast(error.message);
+    }
+  }
+
+  init();
+})();
+</script></body>
+</html>

@@ -25,7 +25,8 @@ from simulate import CASES
 SRC_DIR = Path(__file__).resolve().parent
 ROOT = SRC_DIR.parent
 WEB_DIR = SRC_DIR / "web"
-RUNS_DIR = ROOT / "web_runs"
+# Keep run storage relative to the launch path, including the legacy src symlink.
+RUNS_DIR = Path(__file__).absolute().parents[1] / "web_runs"
 SIMULATE = SRC_DIR / "simulate.py"
 ALL_CASES = "all"
 MAX_INPUT_BYTES = 16 * 1024 * 1024
