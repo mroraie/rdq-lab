@@ -18,14 +18,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from rdq import CHUNK_SIZE, MAX_RETRIES, RTO_NS, WINDOW
+from core import CHUNK_SIZE, MAX_RETRIES, RTO_NS, WINDOW
 from simulate import CASES
 
 
-ROOT = Path(__file__).resolve().parent
-WEB_DIR = ROOT / "web"
+SRC_DIR = Path(__file__).resolve().parent
+ROOT = SRC_DIR.parent
+WEB_DIR = SRC_DIR / "web"
 RUNS_DIR = ROOT / "web_runs"
-SIMULATE = ROOT / "simulate.py"
+SIMULATE = SRC_DIR / "simulate.py"
 ALL_CASES = "all"
 MAX_INPUT_BYTES = 16 * 1024 * 1024
 MAX_BODY_BYTES = 24 * 1024 * 1024
@@ -179,7 +180,7 @@ class RunManager:
                         for line in reversed(state["logs"])
                         if "RDQ simulation failed" in line
                     ),
-                    f"simulate.py exited with code {returncode}",
+                    f"src/simulate.py exited with code {returncode}",
                 )
                 self._finish(run_id, run_dir, status="failed", error=message)
                 return

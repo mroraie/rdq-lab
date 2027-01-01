@@ -15,26 +15,26 @@ sudo apt-get install -y --no-install-recommends g++ python3-dev python3-venv
 python3 -m venv ~/.venvs/network1-rdq
 source ~/.venvs/network1-rdq/bin/activate
 python -m pip install -r requirements.txt
-python -B simulate.py
+python -B src/simulate.py
 ```
 
 On native Linux, replace the `cd` path with the project directory. Keep the environment on the Linux filesystem. The default run generates an 11,744-byte binary file and executes all cases. To run one case or transfer a different file, use `--case`, `--input`, and `--output-dir`.
 
 ```bash
-python -B simulate.py --case retransmission-loss --output-dir results-repeat
-python -B simulate.py --case no-loss --input /path/to/file.bin --output-dir results-custom
+python -B src/simulate.py --case retransmission-loss --output-dir results-repeat
+python -B src/simulate.py --case no-loss --input /path/to/file.bin --output-dir results-custom
 ```
 
 Every run keeps the event traces, reconstructed files, and `summary.json` in its output directory. With the built-in input, `original.bin` is also saved there. The program checks the bytes after reading the reconstructed file back from disk and prints a completion time and retry counts for each successful run. An independent comparison for the default output is `cmp results/original.bin results/retransmission-loss.received.bin`.
 
 ## Web interface
 
-`server.py` serves the static UI in `web/` and exposes the existing `simulate.py` command over HTTP. The browser code contains no protocol logic; it only reads configuration, starts a run, polls status, and renders the output files.
+`src/server.py` serves the static UI in `src/web/` and exposes the existing `src/simulate.py` command over HTTP. The browser code contains no protocol logic; it only reads configuration, starts a run, polls status, and renders the output files.
 
 With the Linux virtual environment activated, start the server from the project directory:
 
 ```bash
-python -B server.py --host 127.0.0.1 --port 8080
+python -B src/server.py --host 127.0.0.1 --port 8080
 ```
 
 Open `http://127.0.0.1:8080`. Run inputs and outputs are written under `web_runs/<run-id>/`. The server binds to loopback by default; pass `--host 0.0.0.0` when the browser is on another machine.
@@ -48,7 +48,7 @@ The file sender (`10.1.1.1:9000`) and the receiver (`10.1.1.2:9001`) run on sepa
 3. A silent queue head triggers a timeout. The first timeout retries only the head. Two consecutive timeouts without an intervening newly accepted response mark all pending requests for retry. The timer follows the oldest request in transmission order, and a new head starts a fresh interval.
 4. The receiver buffers out-of-order chunks and releases a contiguous prefix as soon as possible. An older response can still fill a pending chunk. It provides no gap evidence because its former EAQ position has been replaced. A duplicate for a buffered or delivered chunk is ignored before it can affect loss detection or file delivery.
 
-`rdq.py` implements the Python sender and receiver. `simulate.py` wires them to the simulator, injects faults, and verifies the output. A small cppyy adapter exposes packet bytes and callbacks to Python. It installs a receive error model on each point-to-point device. A simulator-only packet tag selects exact `(message type, sequence number, attempt)` tuples for loss, so a dropped datagram traverses the link and is discarded at the peer device before UDP delivery. The receiver uses its normal recovery logic in every case. The duplication case sends a second copy through the UDP socket.
+`src/core/rdq.py` implements the Python sender and receiver. `src/simulate.py` wires them to the simulator, injects faults, and verifies the output. A small cppyy adapter exposes packet bytes and callbacks to Python. It installs a receive error model on each point-to-point device. A simulator-only packet tag selects exact `(message type, sequence number, attempt)` tuples for loss, so a dropped datagram traverses the link and is discarded at the peer device before UDP delivery. The receiver uses its normal recovery logic in every case. The duplication case sends a second copy through the UDP socket.
 
 ## Cases
 
@@ -71,4 +71,4 @@ For short custom inputs the order threshold may be unreachable, so a missing res
 
 ## Verification status
 
-The protocol state logic passed local Python checks for EAQ order after retry, older and duplicate response handling, ordered reassembly, and both timeout stages. The ns-3 wheel was installed in the Ubuntu 24.04 WSL virtual environment. The first simulation launch reached UDP socket setup and exposed an ns-3 address-binding conversion error. The project now uses a small C++ binding helper for that conversion. A rerun could not be completed because the WSL invocation was denied in the sandbox and the elevated run request was rejected. This workspace therefore has no measured per-case ns-3 completion times or completed end-to-end file comparisons yet. The status printed by `simulate.py` and `results/summary.json` are produced only after a successful run.
+The protocol state logic passed local Python checks for EAQ order after retry, older and duplicate response handling, ordered reassembly, and both timeout stages. The ns-3 wheel was installed in the Ubuntu 24.04 WSL virtual environment. The first simulation launch reached UDP socket setup and exposed an ns-3 address-binding conversion error. The project now uses a small C++ binding helper for that conversion. A rerun could not be completed because the WSL invocation was denied in the sandbox and the elevated run request was rejected. This workspace therefore has no measured per-case ns-3 completion times or completed end-to-end file comparisons yet. The status printed by `src/simulate.py` and `results/summary.json` are produced only after a successful run.

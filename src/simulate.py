@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import sys
 
-from rdq import CHUNK_SIZE, DATA, HEADER, SNACK, Receiver, Sender
+from core import CHUNK_SIZE, DATA, HEADER, SNACK, Receiver, Sender
 
 
 CASES = ("no-loss", "data-loss", "retransmission-loss", "request-loss", "tail-loss", "duplicate-data")
