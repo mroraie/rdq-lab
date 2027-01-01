@@ -1,6 +1,6 @@
 # rdq-lab
 
-RDQ Lab is a Python and ns-3 testbed for receiver-driven ARQ reliable file transfer over a single UDP flow. The receiver requests numbered chunks with SNACKs, tracks outstanding requests in an Expected Arrival Queue (EAQ), and recovers from loss through gap detection and a retransmission timer. The project implements six fault-injection scenarios and includes a standalone browser interface for running simulations, verifying byte-for-byte delivery, and inspecting event traces.
+RDQ Lab is a Python and ns-3 testbed for receiver-driven ARQ reliable file transfer over a single UDP flow. The receiver requests numbered chunks with SNACKs, tracks outstanding requests in an Expected Arrival Queue (EAQ), and recovers from loss through gap detection and a retransmission timer. Each datagram carries a CRC32 checksum so corrupted packets are rejected before they can affect protocol state. The project implements eight fault-injection scenarios and includes a standalone browser interface for running simulations, verifying byte-for-byte delivery, and inspecting event traces.
 
 This project implements the receiver-driven ARQ (RDQ) mechanism from Abdulazaz Albalawi, *An Efficient Receiver-Driven Automatic Repeat Request (RDQ) for Transport Protocols on the Internet*, Electronics 15(4), 802 (2026). Sections 3.2 and 4 and Figure 4 describe the request and loss-recovery mechanisms used here. [Published paper](https://doi.org/10.3390/electronics15040802)
 
@@ -48,7 +48,7 @@ The file sender (`10.1.1.1:9000`) and the receiver (`10.1.1.2:9001`) run on sepa
 3. A silent queue head triggers a timeout. The first timeout retries only the head. Two consecutive timeouts without an intervening newly accepted response mark all pending requests for retry. The timer follows the oldest request in transmission order, and a new head starts a fresh interval.
 4. The receiver buffers out-of-order chunks and releases a contiguous prefix as soon as possible. An older response can still fill a pending chunk. It provides no gap evidence because its former EAQ position has been replaced. A duplicate for a buffered or delivered chunk is ignored before it can affect loss detection or file delivery.
 
-`src/core/rdq.py` implements the Python sender and receiver. `src/simulate.py` wires them to the simulator, injects faults, and verifies the output. A small cppyy adapter exposes packet bytes and callbacks to Python. It installs a receive error model on each point-to-point device. A simulator-only packet tag selects exact `(message type, sequence number, attempt)` tuples for loss, so a dropped datagram traverses the link and is discarded at the peer device before UDP delivery. The receiver uses its normal recovery logic in every case. The duplication case sends a second copy through the UDP socket.
+`src/core/rdq.py` implements the Python sender and receiver. `src/simulate.py` wires them to the simulator, injects faults, and verifies the output. A small cppyy adapter exposes packet bytes and callbacks to Python. It installs a receive error model on each point-to-point device. A simulator-only packet tag selects exact `(message type, sequence number, attempt)` tuples for loss, so a dropped datagram traverses the link and is discarded at the peer device before UDP delivery. The receiver and sender use their normal recovery logic in every case. The duplication case sends a second copy through the UDP socket. The corruption cases flip one bit in the selected datagram before it enters the link; the peer detects the mismatch through the CRC32 check and ignores the packet.
 
 ## Cases
 
@@ -60,12 +60,14 @@ The file sender (`10.1.1.1:9000`) and the receiver (`10.1.1.2:9001`) run on sepa
 | `request-loss` | First SNACK for chunk 0 | The sender never sees the first request. The receiver detects the same missing-response pattern as a DATA drop. |
 | `tail-loss` | First DATA for the last chunk | With no later response to expose the gap, the EAQ-head timer triggers the retry. |
 | `duplicate-data` | An extra copy of DATA for chunk 1 | The receiver discards the duplicate and delivers the chunk once. |
+| `corrupt-data` | One bit flipped in the first DATA for chunk 0 | The receiver rejects the datagram after the CRC32 check; three later responses trigger one selective retry as in `data-loss`. |
+| `corrupt-request` | One bit flipped in the first SNACK for chunk 0 | The sender rejects the corrupted request; the receiver detects the missing response and recovers through its normal retry logic. |
 
 For short custom inputs the order threshold may be unreachable, so a missing response can be recovered by timeout. An empty input completes without a UDP transfer. Times are simulated elapsed time from receiver start to delivery of the last byte, so they exclude startup and wall-clock runtime. Retry counts count repeated SNACKs, and device-drop counts come from ns-3.
 
 ## Scope and differences from the paper
 
-- The experiment configures a single flow and gives the receiver the input length out of band in place of the paper's three-way handshake. Chunks are 1,024 bytes with a possibly shorter final chunk. The sender retains the file in memory. The compact nine-byte application header carries type, a 32-bit chunk number, and a 32-bit per-chunk attempt identifier echoed by the sender. The paper describes optional cumulative ACKs for sender buffer reclamation and a timestamp in the header.
+- The experiment configures a single flow and gives the receiver the input length out of band in place of the paper's three-way handshake. Chunks are 1,024 bytes with a possibly shorter final chunk. The sender retains the file in memory. The 13-byte application header carries a type byte, a 32-bit chunk number, a 32-bit per-chunk attempt identifier echoed by the sender, and a 32-bit CRC32 over the header fields and payload so corrupted packets are discarded. The paper describes optional cumulative ACKs for sender buffer reclamation and a timestamp in the header.
 - The timeout is fixed at 60 ms for the controlled link. The paper describes an RTT-based estimator. The demo logs matching-attempt RTTs and limits each chunk to eight retries so persistent loss ends with an error. File data and the receiver's reassembly buffer are kept in memory.
 - These scenarios isolate RDQ recovery with a fixed outstanding-request window. They do not reproduce the paper's TCP/SACK comparison, random-error experiments, reordering sweep, or congestion-control evaluation.
 

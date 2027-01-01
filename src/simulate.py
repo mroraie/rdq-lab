@@ -7,10 +7,19 @@ import json
 from pathlib import Path
 import sys
 
-from core import CHUNK_SIZE, DATA, HEADER, SNACK, Receiver, Sender
+from core import CHUNK_SIZE, DATA, SNACK, Receiver, Sender, encode_packet
 
 
-CASES = ("no-loss", "data-loss", "retransmission-loss", "request-loss", "tail-loss", "duplicate-data")
+CASES = (
+    "no-loss",
+    "data-loss",
+    "retransmission-loss",
+    "request-loss",
+    "tail-loss",
+    "duplicate-data",
+    "corrupt-data",
+    "corrupt-request",
+)
 START_MS = 1
 PORTS = (9000, 9001)
 
@@ -88,21 +97,25 @@ def load_ns3():
 
 def scenarios(chunks):
     if chunks:
+        last = len(chunks) - 1
         return {
-            "no-loss": set(),
-            "data-loss": {(DATA, 0, 1)},
-            "retransmission-loss": {(DATA, 0, 1), (DATA, 0, 2)},
-            "request-loss": {(SNACK, 0, 1)},
-            "tail-loss": {(DATA, len(chunks) - 1, 1)},
-            "duplicate-data": set(),
+            "no-loss": (set(), set()),
+            "data-loss": ({(DATA, 0, 1)}, set()),
+            "retransmission-loss": ({(DATA, 0, 1), (DATA, 0, 2)}, set()),
+            "request-loss": ({(SNACK, 0, 1)}, set()),
+            "tail-loss": ({(DATA, last, 1)}, set()),
+            "duplicate-data": (set(), set()),
+            "corrupt-data": (set(), {(DATA, 0, 1)}),
+            "corrupt-request": (set(), {(SNACK, 0, 1)}),
         }
-    return {case: set() for case in CASES}
+    return {case: (set(), set()) for case in CASES}
 
 
 def simulate(ns, bridge, case, original, chunks, output_dir):
     trace = []
-    rules = scenarios(chunks)[case]
+    rules, corrupt_rules = scenarios(chunks)[case]
     duplicate_seq = min(1, len(chunks) - 1) if case == "duplicate-data" else -1
+    corrupted_sent = 0
     timer = None
 
     def now():
@@ -125,10 +138,19 @@ def simulate(ns, bridge, case, original, chunks, output_dir):
         receiver.timeout()
 
     def send(socket, kind, seq, attempt, payload=b""):
-        datagram = array("B", HEADER.pack(kind, seq, attempt) + payload)
+        nonlocal corrupted_sent
+        datagram = array("B", encode_packet(kind, seq, attempt, payload))
         drop = (kind, seq, attempt) in rules
+        corrupt = (kind, seq, attempt) in corrupt_rules
         name = "SNACK" if kind == SNACK else "DATA"
-        log(f"send {name} seq={seq} attempt={attempt}" + (" [drop at peer device]" if drop else ""))
+        if corrupt:
+            # Flip one bit so the packet fails the receiver's CRC32 check.
+            datagram[-1] ^= 0x01
+            corrupted_sent += 1
+        fault = " [drop at peer device]" if drop else ""
+        if corrupt:
+            fault += " [corrupt bit]"
+        log(f"send {name} seq={seq} attempt={attempt}{fault}")
         if bridge.Send(socket, datagram, len(datagram), drop) != len(datagram):
             raise RuntimeError(f"ns-3 UDP send failed for {name} {seq}/{attempt}")
         if kind == DATA and seq == duplicate_seq and attempt == 1:
@@ -161,7 +183,7 @@ def simulate(ns, bridge, case, original, chunks, output_dir):
             if not bridge.BindAndConnect(socket, endpoints[i], endpoints[1 - i]):
                 raise RuntimeError(f"could not bind or connect UDP socket on node {i}")
 
-        sender = Sender(chunks, lambda *args: send(sockets[0], *args))
+        sender = Sender(chunks, lambda *args: send(sockets[0], *args), log)
         receiver = Receiver(len(original), lambda *args: send(sockets[1], *args), now, set_timer, log)
         start_callback = receiver.start
         timer_callback = handle_timeout
@@ -189,6 +211,17 @@ def simulate(ns, bridge, case, original, chunks, output_dir):
     }
     if drops != expected_drops:
         raise RuntimeError(f"expected device drops {expected_drops}, observed {drops}")
+    corrupted_ignored = sender.corrupted + receiver.corrupted
+    if corrupt_rules and (corrupted_sent != len(corrupt_rules)
+                          or corrupted_ignored != len(corrupt_rules)):
+        raise RuntimeError(
+            f"expected {len(corrupt_rules)} corrupted packets, sent {corrupted_sent}, "
+            f"ignored {corrupted_ignored}"
+        )
+    if corrupted_ignored != corrupted_sent:
+        raise RuntimeError(
+            f"corrupted packet count mismatch: sent {corrupted_sent}, ignored {corrupted_ignored}"
+        )
     if receiver.delivered != original:
         raise RuntimeError("the receiver's reconstructed bytes differ from the input")
 
@@ -206,6 +239,8 @@ def simulate(ns, bridge, case, original, chunks, output_dir):
         "timeout_retries": receiver.timeout_retries,
         "retries": receiver.order_retries + receiver.timeout_retries,
         "duplicates_ignored": receiver.duplicates,
+        "corrupted_sent": corrupted_sent,
+        "corrupted_ignored": corrupted_ignored,
         "elapsed_ms": (receiver.completed_ns - receiver.started_ns) / 1e6,
         "byte_equal": True,
         "sha256": sha256(received_bytes).hexdigest(),
@@ -252,7 +287,8 @@ def main():
             results.append(result)
             print(f"{case:<20} exact match | {result['elapsed_ms']:9.6f} ms | "
                   f"order {result['order_retries']} | timeout {result['timeout_retries']} | "
-                  f"duplicates {result['duplicates_ignored']}", flush=True)
+                  f"duplicates {result['duplicates_ignored']} | "
+                  f"corrupted {result['corrupted_ignored']}", flush=True)
         if source.read_bytes() != original:
             raise RuntimeError("the input file changed while the simulation was running")
         (output_dir / "summary.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")

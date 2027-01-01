@@ -30,6 +30,14 @@
       title: "داده‌ی تکراری",
       description: "یک نسخه‌ی اضافه از DATA تکه‌ی ۱ ارسال می‌شود؛ گیرنده آن را پیش از تحویل نادیده می‌گیرد.",
     },
+    "corrupt-data": {
+      title: "خرابی داده",
+      description: "یک بیت از اولین DATA تکه‌ی ۰ خراب می‌شود. گیرنده با CRC32 آن را رد می‌کند و شکاف EAQ همان retry ترتیبی را می‌سازد.",
+    },
+    "corrupt-request": {
+      title: "خرابی درخواست",
+      description: "یک بیت از اولین SNACK تکه‌ی ۰ خراب می‌شود. فرستنده بسته‌ی نامعتبر را نادیده می‌گیرد و گیرنده با تایمر یا شکاف جبران می‌کند.",
+    },
   };
 
   const app = {
@@ -537,6 +545,7 @@
       row.append(el("td", "num", formatNumber(result.timeout_retries)));
       row.append(el("td", "num", formatNumber(result.retries)));
       row.append(el("td", "num", formatNumber(result.duplicates_ignored)));
+      row.append(el("td", "num", formatNumber(result.corrupted_ignored)));
       const drops = result.device_drops || {};
       row.append(
         el(
@@ -614,6 +623,7 @@
   }
 
   function traceKind(message) {
+    if (message.includes("corrupt")) return "corrupt";
     if (message.includes("drop at peer device")) return "drop";
     if (message.includes("ignore duplicate")) return "dupe";
     if (message.includes("EAQ gap") || message.includes("retry ")) return "retry";

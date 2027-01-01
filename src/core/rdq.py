@@ -3,28 +3,55 @@
 from collections import OrderedDict
 from dataclasses import dataclass
 from struct import Struct
+import zlib
 
 
 SNACK, DATA = 1, 2
 HEADER = Struct("!BII")  # Type, chunk sequence number, echoed request attempt.
+CHECKSUM = Struct("!I")  # CRC32 of the header fields and payload.
+HEADER_SIZE = HEADER.size + CHECKSUM.size
 CHUNK_SIZE = 1024
 WINDOW = 4
 RTO_NS = 60_000_000
 MAX_RETRIES = 8
 
 
+def encode_packet(kind, seq, attempt, payload=b""):
+    header = HEADER.pack(kind, seq, attempt)
+    checksum = zlib.crc32(header + payload) & 0xFFFFFFFF
+    return header + CHECKSUM.pack(checksum) + payload
+
+
+def decode_packet(datagram):
+    datagram = bytes(datagram)
+    if len(datagram) < HEADER_SIZE:
+        return None
+    header = datagram[:HEADER.size]
+    (checksum,) = CHECKSUM.unpack_from(datagram, HEADER.size)
+    payload = datagram[HEADER_SIZE:]
+    if zlib.crc32(header + payload) & 0xFFFFFFFF != checksum:
+        return None
+    kind, seq, attempt = HEADER.unpack(header)
+    return kind, seq, attempt, payload
+
+
 class Sender:
     """Serve immutable chunks on demand, with no sender-side recovery state."""
 
-    def __init__(self, chunks, send):
+    def __init__(self, chunks, send, log=None):
         self.chunks = chunks
         self.send = send
+        self.log = log or (lambda message: None)
+        self.corrupted = 0
 
     def receive(self, datagram):
-        if len(datagram) != HEADER.size:
+        packet = decode_packet(datagram)
+        if packet is None:
+            self.corrupted += 1
+            self.log("ignore corrupted packet")
             return
-        kind, seq, attempt = HEADER.unpack(datagram)
-        if kind == SNACK and seq < len(self.chunks) and attempt > 0:
+        kind, seq, attempt, payload = packet
+        if kind == SNACK and not payload and seq < len(self.chunks) and attempt > 0:
             self.send(DATA, seq, attempt, self.chunks[seq])
 
 
@@ -58,6 +85,7 @@ class Receiver:
         self.order_retries = 0
         self.timeout_retries = 0
         self.duplicates = 0
+        self.corrupted = 0
         self.started_ns = None
         self.completed_ns = None
         self.failure = None
@@ -108,12 +136,18 @@ class Receiver:
             self.log(f"complete bytes={len(self.delivered)}")
 
     def receive(self, datagram):
-        if self.failure or len(datagram) < HEADER.size:
+        if self.failure:
             return
-        kind, seq, attempt = HEADER.unpack_from(datagram)
-        payload = datagram[HEADER.size:]
+        packet = decode_packet(datagram)
+        if packet is None:
+            self.corrupted += 1
+            self.log("ignore corrupted packet")
+            return
+        kind, seq, attempt, payload = packet
+        if kind != DATA or seq >= self.chunk_count or attempt == 0:
+            return
         expected = min(CHUNK_SIZE, self.file_size - seq * CHUNK_SIZE)
-        if kind != DATA or seq >= self.chunk_count or len(payload) != expected or attempt == 0:
+        if len(payload) != expected:
             return
         if seq < self.next_delivery or seq in self.buffer:
             self.duplicates += 1

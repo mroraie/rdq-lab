@@ -1165,6 +1165,12 @@ code {
   color: var(--red);
 }
 
+.legend-corrupt {
+  border-color: #e7d3a8;
+  background: var(--amber-wash);
+  color: var(--amber);
+}
+
 .legend-deliver {
   border-color: #badaca;
   background: var(--green-wash);
@@ -1262,6 +1268,14 @@ code {
 
 .trace-drop .trace-msg {
   color: #ffb3a7;
+}
+
+.trace-corrupt {
+  border-left-color: #d29a36;
+}
+
+.trace-corrupt .trace-msg {
+  color: #f0c674;
 }
 
 .trace-dupe {
