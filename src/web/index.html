@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RDQ lab — شبیه‌ساز انتقال فایل</title>
+  <title>RDQ lab — File Transfer Simulator</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
@@ -21,12 +21,12 @@
         </svg>
         <div>
           <h1><span class="brand-name">RDQ</span><span class="brand-tail">lab</span></h1>
-          <p>انتقال فایل مطمئن روی یک لینک UDP</p>
+          <p>Reliable file transfer over a single UDP link</p>
         </div>
       </div>
       <div class="connection" id="connection" role="status" aria-live="polite">
         <span class="connection-dot" aria-hidden="true"></span>
-        <span id="connection-text">در حال اتصال به سرور…</span>
+        <span id="connection-text">Connecting to server…</span>
       </div>
     </div>
   </header>
@@ -34,15 +34,15 @@
   <main class="page">
     <section class="board" aria-labelledby="board-title">
       <div class="board-copy">
-        <h2 id="board-title">درخواست از گیرنده، تحویل به ترتیب</h2>
-        <p>گیرنده هر تکه را با SNACK می‌خواهد و فرستنده فقط همان تکه را برمی‌گرداند. پنجره‌ی درخواست‌ها، تشخیص شکاف و تایمر، گم‌شدن را جبران می‌کنند.</p>
+        <h2 id="board-title">Receiver-driven requests, in-order delivery</h2>
+        <p>The receiver requests each chunk with a SNACK, and the sender returns only that chunk. The request window, gap detection, and retransmission timer recover lost packets.</p>
       </div>
-      <div class="topology" id="topology" role="group" aria-label="دو نود فرستنده و گیرنده روی لینک نقطه‌به‌نقطه با نرخ 5 مگابیت بر ثانیه و تأخیر 2 میلی‌ثانیه">
+      <div class="topology" id="topology" role="group" aria-label="Two nodes, sender and receiver, on a point-to-point link at 5 Mbps with 2 ms delay">
         <article class="station station-sender">
-          <span class="station-role">فرستنده</span>
+          <span class="station-role">Sender</span>
           <strong class="station-name">Sender</strong>
           <code class="station-addr" id="sender-addr">10.1.1.1:9000</code>
-          <span class="station-note">پاسخ DATA روی درخواست</span>
+          <span class="station-note">Serves DATA in response to requests</span>
         </article>
         <div class="link">
           <div class="link-specs">
@@ -53,13 +53,13 @@
             <span class="link-packet link-packet-snack"></span>
             <span class="link-packet link-packet-data"></span>
           </div>
-          <div class="link-caption">SNACK و DATA روی یک جریان UDP</div>
+          <div class="link-caption">SNACK and DATA over one UDP flow</div>
         </div>
         <article class="station station-receiver">
-          <span class="station-role">گیرنده</span>
+          <span class="station-role">Receiver</span>
           <strong class="station-name">Receiver</strong>
           <code class="station-addr" id="receiver-addr">10.1.1.2:9001</code>
-          <span class="station-note">EAQ، بافر و تحویل مرتب</span>
+          <span class="station-note">EAQ, buffer, and in-order delivery</span>
         </article>
       </div>
     </section>
@@ -68,45 +68,45 @@
       <section class="panel scene-panel" aria-labelledby="scene-title">
         <div class="panel-head">
           <div>
-            <h2 id="scene-title">سناریوی خطا</h2>
-            <p>هر سناریو یک نوع گم‌شدن، تکرار یا خرابی را روی همان منطق RDQ اعمال می‌کند.</p>
+            <h2 id="scene-title">Fault scenario</h2>
+            <p>Each scenario injects loss, duplication, or corruption into the same RDQ logic.</p>
           </div>
         </div>
         <fieldset class="scene-list" id="scene-list">
-          <legend class="sr-only">انتخاب سناریو</legend>
+          <legend class="sr-only">Choose a scenario</legend>
         </fieldset>
       </section>
 
       <section class="panel run-panel" aria-labelledby="run-title">
         <div class="panel-head">
           <div>
-            <h2 id="run-title">اجرای شبیه‌سازی</h2>
-            <p>اجرا روی سرور لینوکس از طریق <code>simulate.py</code> انجام می‌شود.</p>
+            <h2 id="run-title">Run simulation</h2>
+            <p>Runs on the Linux server through <code>src/simulate.py</code>.</p>
           </div>
         </div>
 
         <div class="file-field" id="file-field">
-          <label class="field-label" for="file-input">فایل ورودی اختیاری</label>
+          <label class="field-label" for="file-input">Optional input file</label>
           <input class="file-input" id="file-input" type="file">
-          <p class="field-hint" id="file-hint">بدون فایل، نمونه‌ی داخلی <code>simulate.py</code> ساخته می‌شود. فایل را می‌توانی اینجا هم رها کنی. <span id="file-limit"></span></p>
+          <p class="field-hint" id="file-hint">Without a file, the built-in sample from <code>src/simulate.py</code> is generated. You can also drop a file here. <span id="file-limit"></span></p>
           <div class="file-chosen" id="file-chosen" hidden>
             <span class="file-chosen-name" id="file-chosen-name"></span>
             <span class="file-chosen-size" id="file-chosen-size"></span>
-            <button class="text-button" id="file-clear" type="button">حذف فایل</button>
+            <button class="text-button" id="file-clear" type="button">Remove file</button>
           </div>
         </div>
 
-        <button class="run-button" id="run-button" type="button" disabled>اجرای شبیه‌سازی</button>
+        <button class="run-button" id="run-button" type="button" disabled>Run simulation</button>
 
         <div class="run-progress" id="run-progress" data-status="idle" aria-live="polite">
           <div class="progress-copy">
             <span class="status-readout">
               <span class="status-pip" aria-hidden="true"></span>
-              <span id="status-text">آماده</span>
+              <span id="status-text">Ready</span>
             </span>
             <span class="progress-count" id="progress-count">0 / 0</span>
           </div>
-          <div class="progress-track" id="progress-track" role="progressbar" aria-label="پیشرفت سناریوها" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-track" id="progress-track" role="progressbar" aria-label="Scenario progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div class="progress-fill" id="progress-fill"></div>
           </div>
         </div>
@@ -118,19 +118,19 @@
     <section class="panel console-panel" id="console-panel" aria-labelledby="console-title" hidden>
       <div class="panel-head">
         <div>
-          <h2 id="console-title">خروجی زنده</h2>
-          <p>خط‌های چاپ‌شده توسط <code>simulate.py</code></p>
+          <h2 id="console-title">Live output</h2>
+          <p>Lines printed by <code>src/simulate.py</code></p>
         </div>
-        <span class="console-state" id="console-state">در انتظار</span>
+        <span class="console-state" id="console-state">Waiting</span>
       </div>
-      <pre class="console" id="console" tabindex="0" aria-label="خروجی اجرای شبیه‌سازی"></pre>
+      <pre class="console" id="console" tabindex="0" aria-label="Simulation run output"></pre>
     </section>
 
     <section class="results" id="results" aria-labelledby="results-title" hidden>
       <div class="results-head">
         <div>
-          <h2 id="results-title">خوانش نتایج</h2>
-          <p id="results-subtitle">نتایج مستقیم از <code>summary.json</code> خوانده می‌شوند.</p>
+          <h2 id="results-title">Results</h2>
+          <p id="results-subtitle">Results are read directly from <code>summary.json</code>.</p>
         </div>
         <div class="result-actions" id="result-actions"></div>
       </div>
@@ -140,24 +140,24 @@
       <section class="panel table-panel" aria-labelledby="table-title">
         <div class="panel-head">
           <div>
-            <h2 id="table-title">به تفکیک سناریو</h2>
-            <p>زمان شبیه‌سازی، شمارش retryها و فایل‌های خروجی هر اجرا.</p>
+            <h2 id="table-title">Per scenario</h2>
+            <p>Simulation time, retry counts, and output files for each run.</p>
           </div>
         </div>
         <div class="table-scroll">
           <table class="result-table">
             <thead>
               <tr>
-                <th scope="col">سناریو</th>
-                <th scope="col">زمان (ms)</th>
-                <th scope="col">retry ترتیب</th>
-                <th scope="col">retry تایم‌اوت</th>
-                <th scope="col">مجموع retry</th>
-                <th scope="col">duplicate نادیده‌گرفته‌شده</th>
-                <th scope="col">خراب نادیده‌گرفته‌شده</th>
-                <th scope="col">drop دستگاه</th>
-                <th scope="col">تطابق</th>
-                <th scope="col">فایل‌ها</th>
+                <th scope="col">Scenario</th>
+                <th scope="col">Time (ms)</th>
+                <th scope="col">Order retries</th>
+                <th scope="col">Timeout retries</th>
+                <th scope="col">Total retries</th>
+                <th scope="col">Duplicates ignored</th>
+                <th scope="col">Corrupted ignored</th>
+                <th scope="col">Device drops</th>
+                <th scope="col">Match</th>
+                <th scope="col">Files</th>
               </tr>
             </thead>
             <tbody id="result-body"></tbody>
@@ -168,11 +168,11 @@
       <section class="panel trace-panel" id="trace-panel" aria-labelledby="trace-title">
         <div class="trace-head">
           <div>
-            <h2 id="trace-title">رد رویدادها</h2>
-            <p>ترتیب زمانی SNACK، DATA، تایم‌اوت و retry در فایل <code>.trace</code> ثبت می‌شود.</p>
+            <h2 id="trace-title">Event trace</h2>
+            <p>The chronological order of SNACK, DATA, timeouts, and retries is recorded in <code>.trace</code> files.</p>
           </div>
           <label class="trace-picker" for="trace-select">
-            <span>سناریو</span>
+            <span>Scenario</span>
             <select id="trace-select"></select>
           </label>
         </div>
@@ -185,7 +185,7 @@
           <span class="legend-item legend-deliver">deliver</span>
         </div>
         <div class="trace-meta" id="trace-meta"></div>
-        <div class="trace-view" id="trace-view" tabindex="0" aria-label="رد رویدادهای سناریوی انتخاب‌شده"></div>
+        <div class="trace-view" id="trace-view" tabindex="0" aria-label="Event trace for the selected scenario"></div>
       </section>
     </section>
   </main>

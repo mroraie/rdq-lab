@@ -23,7 +23,7 @@
   --radius-panel: 10px;
   --radius-control: 5px;
   --shadow-panel: 0 1px 0 rgba(21, 35, 44, 0.06);
-  --font-ui: "Vazirmatn", "Noto Sans Arabic", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, "DejaVu Sans", sans-serif;
+  --font-ui: "Inter", "Segoe UI", Tahoma, "DejaVu Sans", sans-serif;
   --font-mono: "JetBrains Mono", "IBM Plex Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
 }
 
@@ -852,7 +852,7 @@ code {
 }
 
 .console:empty::before {
-  content: "هنوز خروجی‌ای نیست.";
+  content: "No output yet.";
   color: #7c97a6;
 }
 
@@ -1306,7 +1306,7 @@ code {
 .trace-empty {
   padding: 28px 16px;
   color: #9ab0bc;
-  direction: rtl;
+  direction: ltr;
   font-family: var(--font-ui);
   text-align: center;
 }

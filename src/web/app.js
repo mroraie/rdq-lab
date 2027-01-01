@@ -3,40 +3,40 @@
 
   const CASE_COPY = {
     all: {
-      title: "همه‌ی سناریوها",
-      description: "هر شش سناریو را پشت سر هم اجرا می‌کند و نتیجه‌ی هر کدام را جدا برمی‌گرداند.",
+      title: "All scenarios",
+      description: "Runs all scenarios back to back and returns each result separately.",
     },
     "no-loss": {
-      title: "بدون خطا",
-      description: "همه‌ی تکه‌ها در تلاش اول می‌رسند؛ هیچ retry لازم نمی‌شود.",
+      title: "No loss",
+      description: "All chunks arrive on the first attempt; no retry is needed.",
     },
     "data-loss": {
-      title: "گم‌شدن داده",
-      description: "اولین DATA تکه‌ی ۰ حذف می‌شود. سه پاسخ بعدی شکاف EAQ را آشکار و یک retry ترتیبی می‌سازند.",
+      title: "Data loss",
+      description: "The first DATA for chunk 0 is dropped. Three later responses expose the EAQ gap and trigger one order retry.",
     },
     "retransmission-loss": {
-      title: "گم‌شدن ارسال دوباره",
-      description: "دو پاسخ DATA اول تکه‌ی ۰ حذف می‌شوند. تکه پس از retry اول به انتهای EAQ می‌رود و پاسخ بعدی دوباره آن را علامت می‌زند.",
+      title: "Retransmission loss",
+      description: "The first two DATA responses for chunk 0 are dropped. After the first retry the chunk moves to the EAQ tail, and a later response flags it again.",
     },
     "request-loss": {
-      title: "گم‌شدن درخواست",
-      description: "اولین SNACK تکه‌ی ۰ حذف می‌شود. فرستنده آن را نمی‌بیند و گیرنده همان الگوی نبود پاسخ را تشخیص می‌دهد.",
+      title: "Request loss",
+      description: "The first SNACK for chunk 0 is dropped. The sender never sees it, and the receiver detects the same missing-response pattern.",
     },
     "tail-loss": {
-      title: "گم‌شدن انتهای صف",
-      description: "اولین DATA آخرین تکه حذف می‌شود. پاسخی بعد از آن نیست که شکاف را نشان دهد، پس تایمر سر صف تکه را دوباره می‌خواهد.",
+      title: "Tail loss",
+      description: "The first DATA for the last chunk is dropped. No later response can expose the gap, so the queue-head timer requests the chunk again.",
     },
     "duplicate-data": {
-      title: "داده‌ی تکراری",
-      description: "یک نسخه‌ی اضافه از DATA تکه‌ی ۱ ارسال می‌شود؛ گیرنده آن را پیش از تحویل نادیده می‌گیرد.",
+      title: "Duplicate data",
+      description: "An extra copy of DATA for chunk 1 is sent; the receiver ignores it before delivery.",
     },
     "corrupt-data": {
-      title: "خرابی داده",
-      description: "یک بیت از اولین DATA تکه‌ی ۰ خراب می‌شود. گیرنده با CRC32 آن را رد می‌کند و شکاف EAQ همان retry ترتیبی را می‌سازد.",
+      title: "Data corruption",
+      description: "One bit of the first DATA for chunk 0 is flipped. The receiver rejects it after the CRC32 check, and the EAQ gap triggers the same order retry.",
     },
     "corrupt-request": {
-      title: "خرابی درخواست",
-      description: "یک بیت از اولین SNACK تکه‌ی ۰ خراب می‌شود. فرستنده بسته‌ی نامعتبر را نادیده می‌گیرد و گیرنده با تایمر یا شکاف جبران می‌کند.",
+      title: "Request corruption",
+      description: "One bit of the first SNACK for chunk 0 is flipped. The sender ignores the invalid packet, and the receiver recovers through its timer or gap detection.",
     },
   };
 
@@ -101,7 +101,7 @@
   function caseCopy(name) {
     return CASE_COPY[name] || {
       title: name,
-      description: "سناریوی خطا از simulate.py.",
+      description: "Fault scenario from src/simulate.py.",
     };
   }
 
@@ -139,7 +139,7 @@
     }
     if (!response.ok) {
       throw new Error(
-        data && data.error ? data.error : `خطای سرور (${response.status})`
+        data && data.error ? data.error : `Server error (${response.status})`
       );
     }
     return data;
@@ -174,7 +174,7 @@
     ui.progressTrack.setAttribute("aria-valuenow", String(safePercent));
     ui.progressTrack.setAttribute(
       "aria-valuetext",
-      `${safeCompleted} از ${safeTotal} سناریو`
+      `${safeCompleted} of ${safeTotal} scenarios`
     );
   }
 
@@ -190,8 +190,8 @@
     app.running = running;
     ui.runButton.disabled = running || !app.config;
     ui.runButton.textContent = running
-      ? "شبیه‌سازی در حال اجراست…"
-      : "اجرای شبیه‌سازی";
+      ? "Running simulation…"
+      : "Run simulation";
   }
 
   function applyConfig(config) {
@@ -201,10 +201,10 @@
     ui.receiverAddr.textContent = config.link.receiver;
 
     const specs = [
-      ["اندازه‌ی تکه", `${config.protocol.chunk_size} B`],
-      ["پنجره‌ی درخواست", `${config.protocol.window}`],
+      ["Chunk size", `${config.protocol.chunk_size} B`],
+      ["Request window", `${config.protocol.window}`],
       ["RTO", `${config.protocol.rto_ms} ms`],
-      ["حداکثر تلاش", `${config.protocol.max_retries}`],
+      ["Max retries", `${config.protocol.max_retries}`],
     ];
     ui.specGrid.replaceChildren();
     for (const [label, value] of specs) {
@@ -213,7 +213,7 @@
       ui.specGrid.append(item);
     }
 
-    ui.fileLimit.textContent = `حداکثر حجم فایل ${formatBytes(config.max_input_bytes)} است.`;
+    ui.fileLimit.textContent = `Maximum file size is ${formatBytes(config.max_input_bytes)}.`;
 
     const allCase = config.all_case || "all";
     const names = [allCase, ...config.cases];
@@ -251,7 +251,7 @@
     }
     if (app.config && file.size > app.config.max_input_bytes) {
       showToast(
-        `حجم فایل از حد مجاز (${formatBytes(app.config.max_input_bytes)}) بیشتر است.`
+        `File size exceeds the limit (${formatBytes(app.config.max_input_bytes)}).`
       );
       clearSelectedFile();
       return;
@@ -278,7 +278,7 @@
         const comma = result.indexOf(",");
         resolve(comma >= 0 ? result.slice(comma + 1) : "");
       };
-      reader.onerror = () => reject(new Error("خواندن فایل ورودی ممکن نشد."));
+      reader.onerror = () => reject(new Error("Could not read the input file."));
       reader.readAsDataURL(file);
     });
   }
@@ -293,11 +293,11 @@
     ui.traceView.replaceChildren();
     ui.consolePanel.hidden = false;
     ui.consolePanel.classList.remove("is-running", "is-succeeded", "is-failed");
-    ui.consoleState.textContent = "آماده‌سازی";
+    ui.consoleState.textContent = "Preparing";
     ui.console.textContent = "";
     ui.topology.classList.remove("is-running");
     setProgress(0, 0, 0);
-    setRunStatus("preparing", "در حال آماده‌سازی فایل…");
+    setRunStatus("preparing", "Preparing file…");
   }
 
   async function startRun() {
@@ -317,13 +317,13 @@
     try {
       let input = null;
       if (app.selectedFile) {
-        setRunStatus("preparing", "در حال خواندن فایل ورودی…");
+        setRunStatus("preparing", "Reading input file…");
         const content = await readFileBase64(app.selectedFile);
         input = {
           name: app.selectedFile.name || "input.bin",
           content_base64: content,
         };
-        setRunStatus("preparing", "در حال ارسال درخواست به سرور…");
+        setRunStatus("preparing", "Sending request to server…");
       }
       const run = await api("/api/runs", {
         method: "POST",
@@ -337,9 +337,9 @@
       schedulePoll(200);
     } catch (error) {
       updateRunButton(false);
-      setRunStatus("failed", "اجرا شروع نشد");
+      setRunStatus("failed", "Run failed to start");
       setProgress(0, 0, 0);
-      setConsolePanel("failed", "خطا");
+      setConsolePanel("failed", "Error");
       ui.console.textContent = error.message;
       showToast(error.message);
     }
@@ -359,28 +359,28 @@
     const status = run.status;
 
     if (status === "queued") {
-      setRunStatus("queued", "در صف اجرا");
+      setRunStatus("queued", "Queued");
       setProgress(completed, total, total ? (completed / total) * 100 : 0);
-      setConsolePanel("running", "در صف");
+      setConsolePanel("running", "Queued");
       ui.topology.classList.remove("is-running");
     } else if (status === "running") {
-      setRunStatus("running", "در حال شبیه‌سازی");
+      setRunStatus("running", "Simulating");
       setProgress(completed, total, total ? (completed / total) * 100 : 0);
-      setConsolePanel("running", "در حال اجرا");
+      setConsolePanel("running", "Running");
       ui.topology.classList.add("is-running");
     } else if (status === "succeeded") {
       const done = Array.isArray(run.results) ? run.results.length : completed;
-      setRunStatus("succeeded", "اجرا کامل شد");
+      setRunStatus("succeeded", "Run completed");
       setProgress(done, total || done, 100);
-      setConsolePanel("succeeded", "تمام");
+      setConsolePanel("succeeded", "Done");
       ui.topology.classList.remove("is-running");
     } else {
       setRunStatus(
         "failed",
-        `اجرا ناموفق بود: ${run.error || "خطای نامشخص"}`
+        `Run failed: ${run.error || "Unknown error"}`
       );
       setProgress(completed, total, total ? (completed / total) * 100 : 0);
-      setConsolePanel("failed", "خطا");
+      setConsolePanel("failed", "Error");
       ui.topology.classList.remove("is-running");
     }
   }
@@ -410,12 +410,12 @@
       if (app.pollFailures >= 3) {
         app.activeRunId = null;
         updateRunButton(false);
-        setRunStatus("failed", "ارتباط با سرور قطع شد");
-        setConsolePanel("failed", "خطا");
+        setRunStatus("failed", "Connection to server lost");
+        setConsolePanel("failed", "Error");
         showToast(error.message);
         return;
       }
-      showToast("ارتباط با سرور برقرار نشد؛ تلاش دوباره…");
+      showToast("Could not connect to server; retrying…");
       schedulePoll(1200);
     }
   }
@@ -442,31 +442,31 @@
     const scopeTitle =
       run.case === allCase ? caseCopy(allCase).title : caseCopy(run.case).title;
     const inputLabel = run.input_name
-      ? `فایل «${run.input_name}»`
-      : "نمونه‌ی داخلی";
+      ? `file "${run.input_name}"`
+      : "the built-in sample";
 
     app.runId = run.id;
     app.runCase = run.case;
     ui.results.hidden = false;
     ui.resultsSubtitle.replaceChildren(
-      el("span", "", `اجرای ${scopeTitle} با ${inputLabel}. نتایج از `),
+      el("span", "", `Run of ${scopeTitle} with ${inputLabel}. Results read from `),
       el("code", "", "summary.json"),
-      el("span", "", " خوانده شده‌اند.")
+      el("span", "", ".")
     );
 
     ui.resultActions.replaceChildren();
     if (fileNames.has("summary.json")) {
       ui.resultActions.append(
-        downloadLink(run.id, "summary.json", "دریافت summary.json")
+        downloadLink(run.id, "summary.json", "Download summary.json")
       );
     }
     if (fileNames.has("input.bin")) {
       ui.resultActions.append(
-        downloadLink(run.id, "input.bin", "دریافت فایل ورودی")
+        downloadLink(run.id, "input.bin", "Download input file")
       );
     } else if (fileNames.has("original.bin")) {
       ui.resultActions.append(
-        downloadLink(run.id, "original.bin", "دریافت original.bin")
+        downloadLink(run.id, "original.bin", "Download original.bin")
       );
     }
 
@@ -484,16 +484,16 @@
     );
     const bytes = results.length ? Number(results[0].bytes) || 0 : 0;
     const metrics = [
-      { label: "بایت بازیابی‌شده", value: formatNumber(bytes), unit: "B" },
+      { label: "Bytes recovered", value: formatNumber(bytes), unit: "B" },
       {
-        label: "سناریوی موفق",
+        label: "Successful scenarios",
         value: formatNumber(results.length),
         unit: `/ ${formatNumber(run.total_cases)}`,
       },
-      { label: "مجموع زمان", value: formatMs(totalElapsed), unit: "ms" },
-      { label: "مجموع retry", value: formatNumber(totalRetries), unit: "" },
+      { label: "Total time", value: formatMs(totalElapsed), unit: "ms" },
+      { label: "Total retries", value: formatNumber(totalRetries), unit: "" },
       {
-        label: "duplicate نادیده‌گرفته‌شده",
+        label: "Duplicates ignored",
         value: formatNumber(totalDuplicates),
         unit: "",
       },
@@ -560,7 +560,7 @@
         el(
           "span",
           `match-badge${result.byte_equal ? "" : " is-mismatch"}`,
-          result.byte_equal ? "تطابق کامل" : "عدم تطابق"
+          result.byte_equal ? "Exact match" : "Mismatch"
         )
       );
       row.append(matchColumn);
@@ -570,14 +570,14 @@
       const receivedFile =
         result.received_file || `${result.case}.received.bin`;
       if (fileNames.has(receivedFile)) {
-        const anchor = el("a", "table-link", "دریافت فایل");
+        const anchor = el("a", "table-link", "Download file");
         anchor.href = fileUrl(run.id, receivedFile);
         anchor.setAttribute("download", receivedFile);
         links.append(anchor);
       }
       const traceFile = result.trace_file || `${result.case}.trace`;
       if (fileNames.has(traceFile)) {
-        const button = el("button", "table-link", "دیدن رد رویداد");
+        const button = el("button", "table-link", "View event trace");
         button.type = "button";
         button.addEventListener("click", () => {
           ui.traceSelect.value = result.case;
@@ -603,12 +603,12 @@
     ui.traceSelect.replaceChildren();
     if (traceCases.length === 0) {
       ui.traceSelect.disabled = true;
-      const option = el("option", "", "بدون رد رویداد");
+      const option = el("option", "", "No event trace");
       option.value = "";
       ui.traceSelect.append(option);
       ui.traceMeta.replaceChildren();
       ui.traceView.replaceChildren(
-        el("div", "trace-empty", "برای این اجرا فایل .trace ثبت نشده است.")
+        el("div", "trace-empty", "No .trace file was recorded for this run.")
       );
       return;
     }
@@ -651,11 +651,11 @@
       fragment.append(row);
     }
     if (lines.length === 0) {
-      fragment.append(el("div", "trace-empty", "فایل رد رویداد خالی است."));
+      fragment.append(el("div", "trace-empty", "Event trace file is empty."));
     }
     ui.traceMeta.replaceChildren(
       el("strong", "", `${caseName}.trace`),
-      el("span", "", `${formatNumber(lines.length)} رویداد`)
+      el("span", "", `${formatNumber(lines.length)} events`)
     );
     ui.traceView.replaceChildren(fragment);
     ui.traceView.scrollTop = 0;
@@ -665,9 +665,9 @@
     const runId = app.runId;
     if (!runId || !caseName) return;
     const request = ++app.traceRequest;
-    ui.traceMeta.replaceChildren(el("span", "", "در حال بارگذاری…"));
+    ui.traceMeta.replaceChildren(el("span", "", "Loading…"));
     ui.traceView.replaceChildren(
-      el("div", "trace-empty", "در حال خواندن فایل رد رویداد…")
+      el("div", "trace-empty", "Reading event trace file…")
     );
     try {
       const response = await fetch(fileUrl(runId, `${caseName}.trace`), {
@@ -684,7 +684,7 @@
         el(
           "div",
           "trace-empty",
-          `بارگذاری رد رویداد ممکن نشد (${error.message}).`
+          `Could not load event trace (${error.message}).`
         )
       );
     }
@@ -726,15 +726,15 @@
       const config = await api("/api/config");
       app.config = config;
       applyConfig(config);
-      setConnection("ready", "سرور آماده است");
+      setConnection("ready", "Server ready");
     } catch (error) {
-      setConnection("error", "سرور در دسترس نیست");
-      setRunStatus("failed", "سرور در دسترس نیست");
+      setConnection("error", "Server unavailable");
+      setRunStatus("failed", "Server unavailable");
       ui.sceneList.replaceChildren(
         el(
           "p",
           "scene-error",
-          "دریافت تنظیمات از سرور ممکن نشد. server.py را اجرا کن و صفحه را دوباره بارگذاری کن."
+          "Could not fetch configuration from the server. Run src/server.py and reload the page."
         )
       );
       showToast(error.message);
