@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>RDQ lab — File Transfer Simulator</title>
-  <link rel="stylesheet" href="/styles.css?v=state2">
-  <script src="/app.js?v=single1" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=plain1">
+  <script src="/app.js?v=upload1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#viz-panel">Skip to protocol replay</a>
@@ -277,6 +277,7 @@
           <label class="field-label" for="file-input">Input file <span class="optional">optional</span></label>
           <input class="file-input" id="file-input" type="file">
           <p class="field-hint">Default: built-in sample.<span id="file-limit"></span></p>
+          <p class="field-hint">Public HTTP — don't upload private or sensitive files.</p>
           <div class="file-chosen" id="file-chosen" hidden>
             <span class="file-chosen-name" id="file-chosen-name"></span>
             <span class="file-chosen-size" id="file-chosen-size"></span>

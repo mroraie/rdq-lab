@@ -61,6 +61,8 @@
     maxTransfers: 4,
   };
   const CHIP_ROW_PITCH = 20;
+  const UI_UPLOAD_CAP_BYTES = 4 * 1024 * 1024;
+  const UPLOAD_TIMEOUT_MS = 30000;
 
   // Exact built-in preview trace from results-state/data-loss.trace, including
   // every receiver state snapshot produced by the bundled simulation.
@@ -160,6 +162,7 @@
     traceRequest: 0,
     toastTimer: null,
     resultsByCase: {},
+    uploadXhr: null,
   };
 
   const viz = {
@@ -299,6 +302,27 @@
     if (value < 1024) return `${value} B`;
     if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
     return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function uploadLimitBytes() {
+    const configured = Number(app.config && app.config.max_input_bytes);
+    if (Number.isFinite(configured) && configured > 0) {
+      return Math.min(configured, UI_UPLOAD_CAP_BYTES);
+    }
+    return UI_UPLOAD_CAP_BYTES;
+  }
+
+  function formatLimit(bytes) {
+    const value = Number(bytes) || 0;
+    if (value >= 1024 * 1024) {
+      const mib = value / (1024 * 1024);
+      return `${Number.isInteger(mib) ? mib : mib.toFixed(2)} MiB`;
+    }
+    if (value >= 1024) {
+      const kib = value / 1024;
+      return `${Number.isInteger(kib) ? kib : kib.toFixed(1)} KiB`;
+    }
+    return `${value} B`;
   }
 
   function fileUrl(runId, name) {
@@ -2284,10 +2308,20 @@
     ui.progressFill.style.width = `${safePercent}%`;
     ui.progressCount.textContent = `${safeCompleted} / ${safeTotal}`;
     ui.progressTrack.setAttribute("aria-valuenow", String(safePercent));
+    ui.progressTrack.setAttribute("aria-label", "Scenario progress");
     ui.progressTrack.setAttribute(
       "aria-valuetext",
       `${safeCompleted} of ${safeTotal} scenarios`
     );
+  }
+
+  function setUploadProgress(percent) {
+    const safePercent = Math.max(0, Math.min(100, Math.round(percent)));
+    ui.progressFill.style.width = `${safePercent}%`;
+    ui.progressCount.textContent = `${safePercent}%`;
+    ui.progressTrack.setAttribute("aria-valuenow", String(safePercent));
+    ui.progressTrack.setAttribute("aria-label", "Upload progress");
+    ui.progressTrack.setAttribute("aria-valuetext", `Uploading ${safePercent}%`);
   }
 
   function setConsolePanel(state, label) {
@@ -2323,7 +2357,17 @@
       ui.specGrid.append(item);
     }
 
-    ui.fileLimit.textContent = ` Limit ${formatBytes(config.max_input_bytes)}.`;
+    ui.fileLimit.textContent = ` Upload limit: ${formatLimit(uploadLimitBytes())}.`;
+    if (app.selectedFile) {
+      if (app.selectedFile.size > uploadLimitBytes()) {
+        showToast(
+          `File is ${formatBytes(app.selectedFile.size)} — larger than the ${formatLimit(uploadLimitBytes())} upload limit.`
+        );
+        clearSelectedFile();
+      } else {
+        ui.fileChosenSize.textContent = `${formatBytes(app.selectedFile.size)} of ${formatLimit(uploadLimitBytes())}`;
+      }
+    }
 
     const allCase = config.all_case || "all";
     const names = config.cases.filter(name => name !== allCase);
@@ -2356,9 +2400,10 @@
       clearSelectedFile();
       return;
     }
-    if (app.config && file.size > app.config.max_input_bytes) {
+    const limit = uploadLimitBytes();
+    if (file.size > limit) {
       showToast(
-        `File size exceeds the limit (${formatBytes(app.config.max_input_bytes)}).`
+        `File is ${formatBytes(file.size)} — larger than the ${formatLimit(limit)} upload limit.`
       );
       clearSelectedFile();
       return;
@@ -2366,7 +2411,7 @@
     app.selectedFile = file;
     ui.fileChosen.hidden = false;
     ui.fileChosenName.textContent = file.name || "input.bin";
-    ui.fileChosenSize.textContent = formatBytes(file.size);
+    ui.fileChosenSize.textContent = `${formatBytes(file.size)} of ${formatLimit(limit)}`;
   }
 
   function clearSelectedFile() {
@@ -2388,6 +2433,123 @@
       reader.onerror = () => reject(new Error("Could not read the input file."));
       reader.readAsDataURL(file);
     });
+  }
+
+  function postRun(payload, onUploadProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      app.uploadXhr = xhr;
+      let settled = false;
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        if (app.uploadXhr === xhr) app.uploadXhr = null;
+        callback(value);
+      };
+
+      xhr.open("POST", "/api/runs", true);
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.timeout = UPLOAD_TIMEOUT_MS;
+
+      xhr.upload.addEventListener("progress", (event) => {
+        if (settled || !event.lengthComputable || event.total <= 0) return;
+        const percent = Math.min(
+          100,
+          Math.round((event.loaded / event.total) * 100)
+        );
+        onUploadProgress(percent);
+      });
+      xhr.upload.addEventListener("load", () => {
+        if (!settled) onUploadProgress(100);
+      });
+
+      xhr.addEventListener("load", () => {
+        let data = null;
+        try {
+          data = JSON.parse(xhr.responseText || "null");
+        } catch (error) {
+          data = null;
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          if (!data || typeof data.id !== "string" || !data.id) {
+            finish(
+              reject,
+              new Error("Server returned an unexpected run response. Please try again.")
+            );
+            return;
+          }
+          finish(resolve, data);
+          return;
+        }
+
+        const serverMessage = data && data.error ? data.error : "";
+        let message;
+        if (xhr.status === 413) {
+          message = `Upload rejected: file or request is too large (HTTP 413). Use a smaller file under ${formatLimit(uploadLimitBytes())}.`;
+        } else if (xhr.status === 429) {
+          const retryAfter = xhr.getResponseHeader("Retry-After");
+          const retrySeconds = Number(retryAfter);
+          message =
+            retryAfter && Number.isFinite(retrySeconds) && retrySeconds > 0
+              ? `Rate limited (HTTP 429). Try again in ${retrySeconds} seconds.`
+              : "Rate limited (HTTP 429). Wait a moment and try again.";
+        } else {
+          message = serverMessage || `Server error (HTTP ${xhr.status}).`;
+        }
+        finish(reject, new Error(message));
+      });
+
+      xhr.addEventListener("error", () => {
+        finish(
+          reject,
+          new Error(
+            "Network error — could not reach the server. Check your connection and try again."
+          )
+        );
+      });
+      xhr.addEventListener("timeout", () => {
+        finish(
+          reject,
+          new Error(
+            `Upload timed out after ${Math.round(UPLOAD_TIMEOUT_MS / 1000)} seconds. Check your connection and try again.`
+          )
+        );
+      });
+      xhr.addEventListener("abort", () => {
+        finish(
+          reject,
+          new Error("Upload was cancelled. Please try again.")
+        );
+      });
+
+      try {
+        xhr.send(JSON.stringify(payload));
+      } catch (error) {
+        finish(
+          reject,
+          new Error("Could not start the upload. Please try again.")
+        );
+      }
+    });
+  }
+
+  function failRunStart(message) {
+    if (app.uploadXhr) {
+      const xhr = app.uploadXhr;
+      app.uploadXhr = null;
+      try {
+        xhr.abort();
+      } catch (error) {
+        // Ignore abort errors while resetting the UI.
+      }
+    }
+    app.activeRunId = null;
+    updateRunButton(false);
+    setRunStatus("failed", message);
+    setProgress(0, 0, 0);
+    setConsolePanel("failed", "Error");
+    ui.console.textContent = message;
+    showToast(message);
   }
 
   function resetForRun() {
@@ -2418,6 +2580,13 @@
     const selected = ui.sceneList.querySelector('input[name="run-case"]:checked');
     if (!selected) return;
     const caseName = selected.value;
+    if (app.selectedFile && app.selectedFile.size > uploadLimitBytes()) {
+      showToast(
+        `File is ${formatBytes(app.selectedFile.size)} — larger than the ${formatLimit(uploadLimitBytes())} upload limit.`
+      );
+      clearSelectedFile();
+      return;
+    }
 
     updateRunButton(true);
     app.activeRunId = null;
@@ -2437,12 +2606,22 @@
           name: app.selectedFile.name || "input.bin",
           content_base64: content,
         };
-        setRunStatus("preparing", "Sending request to server…");
+        setUploadProgress(0);
+        setRunStatus("preparing", "Uploading input file… 0%");
       }
-      const run = await api("/api/runs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ case: caseName, input }),
+      const run = await postRun({ case: caseName, input }, (percent) => {
+        if (!app.running) return;
+        if (input) {
+          setUploadProgress(percent);
+          setRunStatus(
+            "preparing",
+            percent >= 100
+              ? "Upload complete — waiting for server…"
+              : `Uploading input file… ${percent}%`
+          );
+        } else {
+          setRunStatus("preparing", "Sending request to server…");
+        }
       });
       app.activeRunId = run.id;
       app.runId = run.id;
@@ -2450,12 +2629,11 @@
       renderRunState(run);
       schedulePoll(200);
     } catch (error) {
-      updateRunButton(false);
-      setRunStatus("failed", "Run failed to start");
-      setProgress(0, 0, 0);
-      setConsolePanel("failed", "Error");
-      ui.console.textContent = error.message;
-      showToast(error.message);
+      failRunStart(
+        error && error.message
+          ? error.message
+          : "Could not start the run. Please try again."
+      );
     }
   }
 
