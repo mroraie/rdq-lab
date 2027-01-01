@@ -7,7 +7,17 @@ import json
 from pathlib import Path
 import sys
 
-from core import CHUNK_SIZE, DATA, SNACK, Receiver, Sender, encode_packet
+from core import (
+    ACK_NONE,
+    CHUNK_SIZE,
+    DATA,
+    HEADER_SIZE,
+    RTO_NS,
+    SNACK,
+    Receiver,
+    Sender,
+    encode_packet,
+)
 
 
 CASES = (
@@ -21,6 +31,7 @@ CASES = (
     "corrupt-request",
 )
 START_MS = 1
+START_NS = START_MS * 1_000_000
 PORTS = (9000, 9001)
 
 # cppyy adapts Python callables and byte buffers through these ns-3 APIs.
@@ -117,12 +128,54 @@ def simulate(ns, bridge, case, original, chunks, output_dir):
     duplicate_seq = min(1, len(chunks) - 1) if case == "duplicate-data" else -1
     corrupted_sent = 0
     timer = None
+    sender = None
+    receiver = None
 
     def now():
         return ns.Simulator.Now().GetNanoSeconds()
 
+    def state_snapshot():
+        if sender is None or receiver is None:
+            return {
+                "una": None,
+                "nxt": 0,
+                "ack": None,
+                "end": None,
+                "eaq": [],
+                "rto_ms": RTO_NS / 1_000_000,
+                "srtt_ms": None,
+                "freed": 0,
+            }
+        eaq = [
+            {
+                "seq": request.SEQ,
+                "ts_ms": round((request.TS - START_NS) / 1_000_000, 6),
+                "rtx": request.RTX,
+                "ooo": request.OOO,
+            }
+            for request in receiver.eaq.values()
+        ]
+        return {
+            "una": receiver.RCV_UNA,
+            "nxt": receiver.RCV_NXT,
+            "ack": receiver.RCV_ACK,
+            "end": receiver.RCV_END,
+            "eaq": eaq,
+            "rto_ms": round(receiver.rto_ns / 1_000_000, 6),
+            "srtt_ms": (
+                None
+                if receiver.srtt_ns is None
+                else round(receiver.srtt_ns / 1_000_000, 6)
+            ),
+            "freed": sender.freed,
+        }
+
     def log(message):
-        trace.append(f"{(now() - START_MS * 1_000_000) / 1e6:10.6f} ms  {message}")
+        snapshot = state_snapshot()
+        state = json.dumps(snapshot, separators=(",", ":"), ensure_ascii=True)
+        trace.append(
+            f"{(now() - START_NS) / 1e6:10.6f} ms  {message} | state={state}"
+        )
 
     def set_timer(delay_ns):
         nonlocal timer
@@ -137,9 +190,20 @@ def simulate(ns, bridge, case, original, chunks, output_dir):
         timer = None
         receiver.timeout()
 
-    def send(socket, kind, seq, attempt, payload=b""):
+    def send(socket, kind, seq, attempt, payload=b"", timestamp=0,
+             cumulative_ack=ACK_NONE):
         nonlocal corrupted_sent
-        datagram = array("B", encode_packet(kind, seq, attempt, payload))
+        datagram = array(
+            "B",
+            encode_packet(
+                kind,
+                seq,
+                attempt,
+                payload,
+                timestamp=timestamp,
+                cumulative_ack=cumulative_ack,
+            ),
+        )
         drop = (kind, seq, attempt) in rules
         corrupt = (kind, seq, attempt) in corrupt_rules
         name = "SNACK" if kind == SNACK else "DATA"
@@ -183,8 +247,44 @@ def simulate(ns, bridge, case, original, chunks, output_dir):
             if not bridge.BindAndConnect(socket, endpoints[i], endpoints[1 - i]):
                 raise RuntimeError(f"could not bind or connect UDP socket on node {i}")
 
-        sender = Sender(chunks, lambda *args: send(sockets[0], *args), log)
-        receiver = Receiver(len(original), lambda *args: send(sockets[1], *args), now, set_timer, log)
+        def sender_wire_send(kind, seq, attempt, payload=b"", timestamp=0,
+                             cumulative_ack=ACK_NONE):
+            send(
+                sockets[0],
+                kind,
+                seq,
+                attempt,
+                payload,
+                timestamp,
+                cumulative_ack,
+            )
+
+        def receiver_wire_send(kind, seq, attempt, payload=b"", timestamp=0,
+                               cumulative_ack=ACK_NONE):
+            send(
+                sockets[1],
+                kind,
+                seq,
+                attempt,
+                payload,
+                timestamp,
+                cumulative_ack,
+            )
+
+        sender = Sender(
+            chunks,
+            lambda *args: send(sockets[0], *args),
+            log,
+            wire_send=sender_wire_send,
+        )
+        receiver = Receiver(
+            len(original),
+            lambda *args: send(sockets[1], *args),
+            now,
+            set_timer,
+            log,
+            wire_send=receiver_wire_send,
+        )
         start_callback = receiver.start
         timer_callback = handle_timeout
 
@@ -202,6 +302,9 @@ def simulate(ns, bridge, case, original, chunks, output_dir):
     finally:
         ns.Simulator.Destroy()
 
+    reclaimed = sender.freed
+    retained_tail = sender.retained
+    teardown_released = sender.teardown()
     (output_dir / f"{case}.trace").write_text("\n".join(trace) + "\n", encoding="utf-8")
     if receiver.failure or receiver.completed_ns is None:
         raise RuntimeError(receiver.failure or "ns-3 stopped before the transfer completed")
@@ -244,6 +347,16 @@ def simulate(ns, bridge, case, original, chunks, output_dir):
         "elapsed_ms": (receiver.completed_ns - receiver.started_ns) / 1e6,
         "byte_equal": True,
         "sha256": sha256(received_bytes).hexdigest(),
+        "sender_reclaimed": reclaimed,
+        "sender_retained_tail": retained_tail,
+        "sender_teardown_released": teardown_released,
+        "rto_ms": round(receiver.rto_ns / 1_000_000, 6),
+        "srtt_ms": (
+            None
+            if receiver.srtt_ns is None
+            else round(receiver.srtt_ns / 1_000_000, 6)
+        ),
+        "header_bytes": HEADER_SIZE,
         "received_file": received_file.name,
         "trace_file": f"{case}.trace",
     }
