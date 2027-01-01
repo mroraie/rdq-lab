@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from core import CHUNK_SIZE, MAX_RETRIES, RTO_NS, WINDOW
+from rdq import CHUNK_SIZE, MAX_RETRIES, RTO_NS, WINDOW
 from simulate import CASES
 
 

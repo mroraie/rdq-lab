@@ -8,24 +8,38 @@ The design uses the RDQ concepts of Abdulazaz Albalawi, *An Efficient Receiver-D
 
 | Rubric area | Implementation | Evidence |
 |---|---|---|
-| Implementation: sequence numbers and ACK | `src/core/rdq.py` defines the 21-byte wire header with type, 32-bit sequence number, attempt, timestamp, cumulative ACK, and CRC32. The receiver maintains `RCV.UNA`, `RCV.NXT`, `RCV.ACK`, `RCV.END`, and per-request `SNACK.SEQ/TS/RTX/OOO`; the sender echoes requests and releases chunks covered by the SNACK-carried cumulative ACK. There is no standalone ACK packet. | `tests/test_core.py`, `tests/test_receiver_state.py`, and the state snapshots in `bonus/*.trace`. |
+| Implementation: sequence numbers and ACK | `src/rdq/packet.py` defines the 21-byte wire header with type, 32-bit sequence number, attempt, timestamp, cumulative ACK, and CRC32. The receiver maintains `RCV.UNA`, `RCV.NXT`, `RCV.ACK`, `RCV.END`, and per-request `SNACK.SEQ/TS/RTX/OOO`; the sender echoes requests and releases chunks covered by the SNACK-carried cumulative ACK. There is no standalone ACK packet. | `tests/test_core.py`, `tests/test_receiver_state.py`, and the state snapshots in `bonus/*.trace`. |
 | Loss, duplication, corruption | `src/simulate.py` runs eight ns-3 cases covering DATA loss, repeated DATA loss, SNACK loss, tail loss, duplicate DATA, and one-bit corruption in DATA or SNACK. CRC32 rejects corrupted datagrams before state changes; duplicates are ignored before loss detection. | The eight scenarios below, their saved traces, and the loopback tests. |
-| Timeout and retransmission | `src/core/rdq.py` uses an adaptive SRTT/RTTVAR RTO (60 ms floor, 1 s cap) with exponential backoff. The first timeout retries only the EAQ head; a second consecutive timeout marks all pending requests for retry. Later responses can also trigger an earlier order-based retry. | `tail-loss` (timer retry), `data-loss` (order retry), traces, and unit tests. |
-| Reliability, throughput, delay | Every run verifies reconstructed bytes and SHA-256 against the input. `summary.json` reports elapsed time, retries, drops, and useful goodput; the report tabulates reliability, delay penalty, and throughput. | 8/8 byte-identical runs in `bonus/`, `RESULTS_ANALYSIS.md`, and `rdq-comparison.svg`. |
-| Different rates | Controlled first-attempt DATA packet loss at different rates is documented in [`experiments/README.md`](experiments/README.md) and implemented in [`src/rate_sweep.py`](src/rate_sweep.py) (both added separately). This is packet loss, not a bit-error-rate (BER) model. | The separate loss-rate sweep; it is not part of the eight fixed cases. |
+| Timeout and retransmission | `src/rdq/receiver.py` uses `src/rdq/timer.py` for an adaptive SRTT/RTTVAR RTO (60 ms floor, 1 s cap) with exponential backoff. The first timeout retries only the EAQ head; a second consecutive timeout marks all pending requests for retry. Later responses can also trigger an earlier order-based retry. | `tail-loss` (timer retry), `data-loss` (order retry), traces, and unit tests. |
+| Reliability, throughput, delay | Every run verifies reconstructed bytes and SHA-256 against the input. `summary.json` reports elapsed time, retries and drops; the report tabulates reliability, delay penalty, and throughput. | 8/8 byte-identical runs in `bonus/`, `RESULTS_ANALYSIS.md`, and `rdq-comparison.svg`. |
+| Different rates | Controlled first-attempt DATA packet loss at different rates is documented in [`experiments/README.md`](experiments/README.md) and implemented in [`src/rate_sweep.py`](src/rate_sweep.py). This is packet loss, not a bit-error-rate (BER) model. | The separate loss-rate sweep; it is not part of the eight fixed cases. |
 
 ## Project layout
 
 ```text
 project/
 ├── src/
-│   ├── core/rdq.py          # pure protocol logic (packets, Sender, Receiver)
+│   ├── rdq/                 # pure protocol, no ns-3 dependencies
+│   │   ├── packet.py        # wire format and codec
+│   │   ├── checksum.py      # CRC32
+│   │   ├── constants.py     # protocol settings
+│   │   ├── sender.py        # response and cumulative ACK handling
+│   │   ├── receiver.py      # requests, recovery and delivery
+│   │   ├── buffer.py        # in-order reassembly
+│   │   ├── eaq.py           # pending requests and gap tracking
+│   │   └── timer.py         # RTT estimation and timeout backoff
+│   ├── simulation/          # ns-3 integration
+│   │   ├── topology.py      # nodes, link and UDP sockets
+│   │   ├── channel.py       # packet faults and ns-3 bridge
+│   │   ├── scenarios.py     # eight controlled fault patterns
+│   │   └── metrics.py       # snapshots and transfer statistics
+│   ├── core/                # backwards-compatible re-exports only
 │   ├── simulate.py          # ns-3 harness, eight scenarios, verification
-│   ├── rate_sweep.py        # added separately: controlled DATA-loss sweep
+│   ├── rate_sweep.py        # controlled DATA-loss sweep
 │   ├── server.py            # optional HTTP server
 │   └── web/                 # optional browser interface
 ├── tests/
-├── experiments/README.md    # added separately: loss-rate methodology
+├── experiments/README.md    # loss-rate methodology
 ├── bonus/                   # saved results and traces (see bonus/README.md)
 ├── results-state/           # preserved copy of the saved run
 ├── RESULTS_ANALYSIS.md
@@ -34,7 +48,7 @@ project/
 └── README.md
 ```
 
-`src/core/` contains only the pure protocol logic and uses only the Python standard library. Simulation, HTTP, UI, tests, generated results, and documentation live outside it.
+With `src/` on the Python path, use `from rdq import Sender, Receiver`. `src/rdq/` contains only the pure protocol logic and uses only the Python standard library. Simulation, HTTP, UI, tests, generated results, and documentation live outside it.
 
 ## Requirements and setup
 

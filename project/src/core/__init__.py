@@ -1,45 +1,4 @@
-"""Pure RDQ protocol logic: packet encoding, sender, and receiver."""
+"""Compatibility re-exports for the pure RDQ package."""
 
-from .rdq import (
-    ACK_NONE,
-    CHECKSUM,
-    CHUNK_SIZE,
-    DATA,
-    HEADER,
-    HEADER_SIZE,
-    MAX_RETRIES,
-    RTO_GRANULARITY_NS,
-    RTO_MAX_NS,
-    RTO_MIN_NS,
-    RTO_NS,
-    SNACK,
-    WINDOW,
-    Receiver,
-    Request,
-    Sender,
-    decode_packet,
-    decode_packet_full,
-    encode_packet,
-)
-
-__all__ = [
-    "ACK_NONE",
-    "CHECKSUM",
-    "CHUNK_SIZE",
-    "DATA",
-    "HEADER",
-    "HEADER_SIZE",
-    "MAX_RETRIES",
-    "RTO_GRANULARITY_NS",
-    "RTO_MAX_NS",
-    "RTO_MIN_NS",
-    "RTO_NS",
-    "SNACK",
-    "WINDOW",
-    "Receiver",
-    "Request",
-    "Sender",
-    "decode_packet",
-    "decode_packet_full",
-    "encode_packet",
-]
+from .rdq import *
+from .rdq import __all__

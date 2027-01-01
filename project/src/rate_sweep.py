@@ -11,13 +11,13 @@ import sys
 import tempfile
 
 # Running this file directly puts src/ on sys.path; importing it from tests
-# needs the explicit path so simulate and core resolve from the same checkout.
+# needs the explicit path so simulate and rdq resolve from the same checkout.
 SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 import simulate as simulate_module
-from core import CHUNK_SIZE, DATA, SNACK
+from rdq import CHUNK_SIZE, DATA, SNACK
 
 CHUNKS = 100
 PAYLOAD_BYTES = CHUNKS * CHUNK_SIZE

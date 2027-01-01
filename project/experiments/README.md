@@ -1,6 +1,6 @@
 # Controlled Packet-Loss Rate Sweep
 
-This experiment measures how the RDQ file-transfer prototype responds to a controlled rate of packet loss. It reuses the existing ns-3 simulation (`project/src/simulate.py` and `project/src/core/`) without changing the protocol, the topology, or the recovery parameters.
+This experiment measures how the RDQ file-transfer prototype responds to a controlled rate of packet loss. It reuses the existing ns-3 simulation (`project/src/simulate.py`, `project/src/simulation/` and `project/src/rdq/`) without changing the protocol, the topology, or the recovery parameters.
 
 ## Method
 
