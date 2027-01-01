@@ -1,7 +1,6 @@
 """Run the RDQ file transfer over two ns-3 UDP endpoints."""
 
 import argparse
-from hashlib import sha256
 import json
 from pathlib import Path
 import sys
@@ -11,6 +10,7 @@ from rdq import (
     CHUNK_SIZE,
     Receiver,
     Sender,
+    make_demo_input,
 )
 from simulation.channel import BINDINGS, FaultChannel, drain, load_ns3
 from simulation.metrics import (
@@ -177,7 +177,7 @@ def main():
                 raise ValueError("choose an output directory that does not overwrite the input")
         else:
             source = output_dir / "original.bin"
-            original = b"".join(sha256(i.to_bytes(4, "big")).digest() for i in range(367))
+            original = make_demo_input()
             outputs.append(source)
 
         if any(path.is_symlink() for path in outputs):

@@ -9,6 +9,7 @@ import copy
 import json
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
@@ -19,6 +20,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from rdq import CHUNK_SIZE, MAX_RETRIES, RTO_NS, WINDOW
+from rdq.config import CONFIG, simulator_hosts
 from simulate import CASES
 
 
@@ -29,9 +31,14 @@ WEB_DIR = SRC_DIR / "web"
 RUNS_DIR = Path(__file__).absolute().parents[1] / "web_runs"
 SIMULATE = SRC_DIR / "simulate.py"
 ALL_CASES = "all"
-MAX_INPUT_BYTES = 16 * 1024 * 1024
-MAX_BODY_BYTES = 24 * 1024 * 1024
-RUN_ID_PATTERN = re.compile(r"^[a-f0-9]{12}$")
+_SERVER = CONFIG["server"]
+_SIMULATION = CONFIG["simulation"]
+MAX_INPUT_BYTES = _SERVER["max_input_bytes"]
+MAX_BODY_BYTES = _SERVER["max_body_bytes"]
+MAX_ACTIVE_RUNS = _SERVER["max_active_runs"]
+MIN_FREE_DISK_BYTES = _SERVER["min_free_disk_bytes"]
+RUN_ID_BYTES = _SERVER["run_id_bytes"]
+RUN_ID_PATTERN = re.compile(rf"^[a-f0-9]{{{RUN_ID_BYTES * 2}}}$")
 SAFE_FILE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -65,10 +72,10 @@ def configuration():
             "max_retries": MAX_RETRIES,
         },
         "link": {
-            "data_rate": "5 Mbps",
-            "delay": "2 ms",
-            "sender": "10.1.1.1:9000",
-            "receiver": "10.1.1.2:9001",
+            "data_rate": f"{_SIMULATION['link']['data_rate_mbps']:g} Mbps",
+            "delay": f"{_SIMULATION['link']['delay_ms']:g} ms",
+            "sender": f"{simulator_hosts()[0]}:{_SIMULATION['ports'][0]}",
+            "receiver": f"{simulator_hosts()[1]}:{_SIMULATION['ports'][1]}",
         },
     }
 
@@ -80,9 +87,21 @@ class RunManager:
         self._runs = {}
         self._lock = threading.Lock()
         self._execution = threading.Lock()
+        self._admission = threading.Lock()
 
     def create(self, case, input_bytes, input_name):
-        run_id = secrets.token_hex(6)
+        # Serialize admission only. Queued runs also need disk for traces and outputs.
+        with self._admission:
+            with self._lock:
+                active = sum(r['status'] in ('queued', 'running') for r in self._runs.values())
+            if active >= MAX_ACTIVE_RUNS:
+                raise BlockingIOError('Simulation queue full. Please retry shortly.')
+            if shutil.disk_usage(self.runs_dir).free < MIN_FREE_DISK_BYTES:
+                raise BlockingIOError('Insufficient server storage for a new simulation.')
+            return self._create(case, input_bytes, input_name)
+
+    def _create(self, case, input_bytes, input_name):
+        run_id = secrets.token_hex(RUN_ID_BYTES)
         run_dir = self.runs_dir / run_id
         run_dir.mkdir()
         input_path = None
@@ -316,7 +335,11 @@ class RDQHandler(BaseHTTPRequestHandler):
                 return
             input_name = clean_input_name(input_data.get("name"))
 
-        state = self.server.manager.create(case, input_bytes, input_name)
+        try:
+            state = self.server.manager.create(case, input_bytes, input_name)
+        except BlockingIOError as exc:
+            self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(exc)})
+            return
         self._send_json(
             HTTPStatus.ACCEPTED,
             state,
@@ -431,8 +454,8 @@ class RDQServer(ThreadingHTTPServer):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--host", default=_SERVER["host"])
+    parser.add_argument("--port", type=int, default=_SERVER["port"])
     args = parser.parse_args()
 
     manager = RunManager()

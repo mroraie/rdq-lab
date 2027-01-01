@@ -18,11 +18,13 @@ if str(SRC_DIR) not in sys.path:
 
 import simulate as simulate_module
 from rdq import CHUNK_SIZE, DATA, SNACK
+from rdq.config import CONFIG
 
-CHUNKS = 100
+_SWEEP = CONFIG["rate_sweep"]
+CHUNKS = _SWEEP["chunks"]
 PAYLOAD_BYTES = CHUNKS * CHUNK_SIZE
-RATES_PERCENT = (0, 5, 10, 20)
-SEEDS = tuple(range(10))
+RATES_PERCENT = tuple(_SWEEP["rates_percent"])
+SEEDS = tuple(_SWEEP["seeds"])
 
 CSV_FIELDS = (
     "rate_percent",

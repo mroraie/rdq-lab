@@ -5,9 +5,12 @@ from .constants import (
     ACK_NONE,
     CHUNK_SIZE,
     DATA,
+    GAP_THRESHOLD_OPEN,
+    GAP_THRESHOLD_RECOVERY,
     MAX_RETRIES,
     RTO_NS,
     SNACK,
+    TIMEOUT_ALL_RETRY_AFTER,
     WINDOW,
 )
 from .eaq import ExpectedArrivalQueue, Request
@@ -186,7 +189,11 @@ class Receiver:
             if matched_timestamp:
                 rtt_ns = self.now() - request.sent_ns
                 self._update_rtt(rtt_ns)
-            threshold = 3 if self.state == "OPEN" else 1
+            threshold = (
+                GAP_THRESHOLD_OPEN
+                if self.state == "OPEN"
+                else GAP_THRESHOLD_RECOVERY
+            )
             gap_state = self.state
             gap_events = [
                 (earlier_seq, ooo, limit, gap_state)
@@ -226,7 +233,7 @@ class Receiver:
         self.rto_ns = backoff_rto(self.rto_ns)
         self.recovery_point = self.eaq.una
         self.eaq[self.recovery_point].retry_reason = "timeout"
-        if self.consecutive_timeouts >= 2:
+        if self.consecutive_timeouts >= TIMEOUT_ALL_RETRY_AFTER:
             for request in self.eaq.values():
                 request.retry_reason = "timeout"
         self.log(f"RTO head={self.recovery_point} consecutive={self.consecutive_timeouts}")

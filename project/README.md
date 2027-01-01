@@ -22,7 +22,8 @@ project/
 │   ├── rdq/                 # pure protocol, no ns-3 dependencies
 │   │   ├── packet.py        # wire format and codec
 │   │   ├── checksum.py      # CRC32
-│   │   ├── constants.py     # protocol settings
+│   │   ├── config.py        # validated JSON settings loader
+│   │   ├── constants.py     # protocol settings from config.json
 │   │   ├── sender.py        # response and cumulative ACK handling
 │   │   ├── receiver.py      # requests, recovery and delivery
 │   │   ├── buffer.py        # in-order reassembly
@@ -34,6 +35,7 @@ project/
 │   │   ├── scenarios.py     # eight controlled fault patterns
 │   │   └── metrics.py       # snapshots and transfer statistics
 │   ├── core/                # backwards-compatible re-exports only
+│   ├── config.json          # centralized validated settings
 │   ├── simulate.py          # ns-3 harness, eight scenarios, verification
 │   ├── rate_sweep.py        # controlled DATA-loss sweep
 │   ├── server.py            # optional HTTP server
@@ -49,6 +51,22 @@ project/
 ```
 
 With `src/` on the Python path, use `from rdq import Sender, Receiver`. `src/rdq/` contains only the pure protocol logic and uses only the Python standard library. Simulation, HTTP, UI, tests, generated results, and documentation live outside it.
+
+## Configuration
+
+All tunable settings live in [`src/config.json`](src/config.json) and are loaded with a standard-library JSON loader inside `rdq/config.py`. The shipped defaults preserve the original protocol, link, demo input, sweep, and HTTP-server behavior. Sections are:
+
+- `protocol`: wire packet type values and `ack_none`, `chunk_size`, `window`, `max_retries`, RTO timing and SRTT/RTTVAR gain constants, gap-detection thresholds (`open` and `recovery`), and the consecutive-timeout count that marks all pending requests.
+- `simulation`: start time, point-to-point link data rate, delay, and MTU, IPv4 network base/mask, and the two UDP ports. The demo uses the first two assigned hosts in that network.
+- `demo`: deterministic demo input length (`input_bytes`, default 11,744), hash name/block size, and digest counter width/start. The input is the exact prefix of the repeated digest stream, so changing only `input_bytes` retains the original byte prefix.
+- `rate_sweep`: chunk count and the configured rate percentages and seeds. Rates must yield exact integer drop counts for that chunk count.
+- `server`: host/port defaults, input and request-body byte limits (4 MiB input and 6 MiB body by default), active-run guard (3 by default), minimum free disk bytes, and run-ID length.
+
+`rdq/config.py` rejects malformed JSON, unknown or missing keys, booleans used as numbers, out-of-range values, duplicate ports/rates/seeds/tags, and inconsistent relations: RTO min <= initial <= max, gains summing to one, recovery gap threshold not above open threshold, chunk plus fixed header fitting inside MTU minus IPv4/UDP overhead, demo input within the server input cap and digest/counter limits, rate-sweep drop counts integral, and body limit covering base64 input plus JSON overhead. Limits are capped so public settings cannot request unbounded allocations, loops, or payloads. Invalid configuration fails loudly when a process imports the modules.
+
+Settings are read once at process startup; there is no live reload. Restart long-lived processes after editing `config.json`: restart the HTTP server for server settings (each submitted run also starts a fresh simulation subprocess), and start new simulation or sweep processes for protocol/link/sweep/demo changes. If `src/rdq/` is copied and used standalone without `config.json`, the loader falls back to the built-in defaults matching the shipped file, so the pure protocol package remains importable without sibling modules.
+
+**Replay constraints:** saved results and traces under `bonus/` and `results-state/` correspond to the shipped default configuration. Changing `chunk_size`, `window`, RTO/retry/gap settings, packet types, link rate/delay/MTU, ports, demo input, or sweep parameters changes chunk boundaries, wire traffic, timings, drop sets, or generated input bytes, so runs are not drop-in byte-identical replays of those artifacts. Keep the default configuration to reproduce them. `tests/test_config.py` includes an isolated temporary-copy proof that altered settings change runtime behavior and that invalid settings are rejected.
 
 ## Requirements and setup
 
@@ -118,7 +136,7 @@ The RTO uses `clamp(SRTT + max(1 ms, 4·RTTVAR), 60 ms, 1000 ms)`. A timeout dou
 python -B -m unittest discover -s tests
 ```
 
-The unit tests use only the Python standard library. The protocol suite covers the header and CRC, packet and payload corruption rejection, sender cumulative-ACK release, the receiver state and EAQ, gap and retry behavior, RTT/timestamp gating, timeout backoff, ordered reassembly, and all eight fault scenarios through a deterministic loopback simulation.
+The unit tests use only the Python standard library. The protocol suite covers the header and CRC, packet and payload corruption rejection, sender cumulative-ACK release, the receiver state and EAQ, gap and retry behavior, RTT/timestamp gating, timeout backoff, ordered reassembly, and all eight fault scenarios through a deterministic loopback simulation. `tests/test_config.py` covers default compatibility and reproducible demo input, validation of types/ranges/relations, standalone `rdq` import, and altered/invalid config behavior in isolated copies.
 
 ## Results and evidence
 
