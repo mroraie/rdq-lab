@@ -4,4 +4,10 @@ __pycache__/
 results/
 web_runs/
 *.pdf
-!src/Albalawi_2026_RDQ_receiver_driven_ARQ.pdf
+!paper/Albalawi_2026_RDQ_receiver_driven_ARQ.pdf
+
+.venv/
+
+# Local simulator output and build artifacts
+paper/bonus/**/*.log
+!paper/bonus/report.pdf
