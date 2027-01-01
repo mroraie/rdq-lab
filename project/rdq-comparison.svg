@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="svg-title svg-desc" preserveAspectRatio="xMidYMid meet">
+<title id="svg-title">RDQ Lab · Table 1 recovery cost across eight fault scenarios</title>
+<desc id="svg-desc">Two-panel horizontal bar chart with eight shared case labels in summary order. The left panel shows simulated completion time in milliseconds on a 0 to 100 scale. The right panel shows repeated SNACK retries on a 0 to 2 scale, coloured separately for order-triggered and timeout-triggered retries. All bars start at zero. Completion times: no-loss 23.8512 ms; data-loss 26.2128 ms; retransmission-loss 28.5744 ms; request-loss 24.5744 ms; tail-loss 87.9328 ms; duplicate-data 25.5712 ms; corrupt-data 26.2128 ms; corrupt-request 24.5744 ms. Repeated SNACKs: no-loss order 0, timeout 0; data-loss order 1, timeout 0; retransmission-loss order 2, timeout 0; request-loss order 1, timeout 0; tail-loss order 0, timeout 1; duplicate-data order 0, timeout 0; corrupt-data order 1, timeout 0; corrupt-request order 1, timeout 0.</desc>
+<rect width="1280" height="720" fill="#FFFFFF"/>
+<text x="48" y="46" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="30" font-weight="700" fill="#0F172A" letter-spacing="-0.4">RDQ Lab · Recovery cost across eight fault scenarios</text>
+<text x="48" y="73" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14.5" fill="#64748B">Simulated completion time and repeated SNACKs · all reconstructed files are byte-equal to the original</text>
+<text x="1232" y="73" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="13" font-weight="600" fill="#64748B">8 cases · 11,744 bytes · 12 chunks</text>
+<line x1="48" y1="90" x2="1232" y2="90" stroke="#E2E8F0" stroke-width="1"/>
+<text x="228" y="124" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="19.5" font-weight="700" fill="#0F172A">Simulated completion time (ms)</text>
+<text x="228" y="146" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="13" fill="#64748B">Lower is faster · bars begin at zero</text>
+<text x="696" y="124" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="19.5" font-weight="700" fill="#0F172A">Repeated SNACKs (retry count)</text>
+<rect x="696" y="136" width="11" height="11" rx="2.5" fill="#0D9488"/>
+<text x="713" y="146" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="13" font-weight="600" fill="#64748B">Order retry</text>
+<rect x="801" y="136" width="11" height="11" rx="2.5" fill="#EA580C"/>
+<text x="818" y="146" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="13" font-weight="600" fill="#64748B">Timeout retry</text>
+<rect x="44" y="164" width="1192" height="48" rx="8" fill="#F8FAFC"/>
+<rect x="44" y="274" width="1192" height="48" rx="8" fill="#F8FAFC"/>
+<rect x="44" y="384" width="1192" height="48" rx="8" fill="#F8FAFC"/>
+<rect x="44" y="494" width="1192" height="48" rx="8" fill="#F8FAFC"/>
+<line x1="310.80" y1="162" x2="310.80" y2="602" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="393.60" y1="162" x2="393.60" y2="602" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="476.40" y1="162" x2="476.40" y2="602" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="559.20" y1="162" x2="559.20" y2="602" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="642.00" y1="162" x2="642.00" y2="602" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="903.00" y1="162" x2="903.00" y2="602" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="1110.00" y1="162" x2="1110.00" y2="602" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="228" y1="602" x2="642" y2="602" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="696" y1="602" x2="1110" y2="602" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="228" y1="162" x2="228" y2="607" stroke="#475569" stroke-width="1.6"/>
+<line x1="696" y1="162" x2="696" y2="607" stroke="#475569" stroke-width="1.6"/>
+<text x="228.00" y="626" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" fill="#64748B">0</text>
+<text x="310.80" y="626" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" fill="#64748B">20</text>
+<text x="393.60" y="626" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" fill="#64748B">40</text>
+<text x="476.40" y="626" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" fill="#64748B">60</text>
+<text x="559.20" y="626" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" fill="#64748B">80</text>
+<text x="642.00" y="626" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" fill="#64748B">100</text>
+<text x="696.00" y="626" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" fill="#64748B">0</text>
+<text x="903.00" y="626" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" fill="#64748B">1</text>
+<text x="1110.00" y="626" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" fill="#64748B">2</text>
+<text x="228" y="649" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12" fill="#94A3B8">Elapsed simulation time (ms) · 0–100 ms scale</text>
+<text x="696" y="649" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12" fill="#94A3B8">Repeated SNACK retries · 0–2 scale · one bar per case</text>
+<g data-case="no-loss" data-elapsed-ms="23.8512" data-order-retries="0" data-timeout-retries="0">
+<text x="202" y="193.30" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="15.5" font-weight="600" fill="#0F172A">no-loss</text>
+<path d="M 228.00 175.00 H 320.74 Q 326.74 175.00 326.74 181.00 V 195.00 Q 326.74 201.00 320.74 201.00 H 228.00 Z" fill="#2563EB"/>
+<text x="335.74" y="193.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14.5" font-weight="700" fill="#1D4ED8">23.85 ms</text>
+<text x="706.00" y="193.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="600" fill="#64748B">0</text>
+</g>
+<g data-case="data-loss" data-elapsed-ms="26.2128" data-order-retries="1" data-timeout-retries="0">
+<text x="202" y="248.30" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="15.5" font-weight="600" fill="#0F172A">data-loss</text>
+<path d="M 228.00 230.00 H 330.52 Q 336.52 230.00 336.52 236.00 V 250.00 Q 336.52 256.00 330.52 256.00 H 228.00 Z" fill="#2563EB"/>
+<text x="345.52" y="248.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14.5" font-weight="700" fill="#1D4ED8">26.21 ms</text>
+<path d="M 696.00 230.00 H 897.00 Q 903.00 230.00 903.00 236.00 V 250.00 Q 903.00 256.00 897.00 256.00 H 696.00 Z" fill="#0D9488"/>
+<text x="912.00" y="248.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#0F766E">Order 1</text>
+</g>
+<g data-case="retransmission-loss" data-elapsed-ms="28.5744" data-order-retries="2" data-timeout-retries="0">
+<text x="202" y="303.30" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="15.5" font-weight="600" fill="#0F172A">retransmission-loss</text>
+<path d="M 228.00 285.00 H 340.30 Q 346.30 285.00 346.30 291.00 V 305.00 Q 346.30 311.00 340.30 311.00 H 228.00 Z" fill="#2563EB"/>
+<text x="355.30" y="303.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14.5" font-weight="700" fill="#1D4ED8">28.57 ms</text>
+<path d="M 696.00 285.00 H 1104.00 Q 1110.00 285.00 1110.00 291.00 V 305.00 Q 1110.00 311.00 1104.00 311.00 H 696.00 Z" fill="#0D9488"/>
+<text x="1119.00" y="303.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#0F766E">Order 2</text>
+</g>
+<g data-case="request-loss" data-elapsed-ms="24.5744" data-order-retries="1" data-timeout-retries="0">
+<text x="202" y="358.30" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="15.5" font-weight="600" fill="#0F172A">request-loss</text>
+<path d="M 228.00 340.00 H 323.74 Q 329.74 340.00 329.74 346.00 V 360.00 Q 329.74 366.00 323.74 366.00 H 228.00 Z" fill="#2563EB"/>
+<text x="338.74" y="358.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14.5" font-weight="700" fill="#1D4ED8">24.57 ms</text>
+<path d="M 696.00 340.00 H 897.00 Q 903.00 340.00 903.00 346.00 V 360.00 Q 903.00 366.00 897.00 366.00 H 696.00 Z" fill="#0D9488"/>
+<text x="912.00" y="358.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#0F766E">Order 1</text>
+</g>
+<g data-case="tail-loss" data-elapsed-ms="87.9328" data-order-retries="0" data-timeout-retries="1">
+<text x="202" y="413.30" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="15.5" font-weight="600" fill="#0F172A">tail-loss</text>
+<path d="M 228.00 395.00 H 586.04 Q 592.04 395.00 592.04 401.00 V 415.00 Q 592.04 421.00 586.04 421.00 H 228.00 Z" fill="#2563EB"/>
+<text x="601.04" y="413.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14.5" font-weight="700" fill="#1D4ED8">87.93 ms</text>
+<path d="M 696.00 395.00 H 897.00 Q 903.00 395.00 903.00 401.00 V 415.00 Q 903.00 421.00 897.00 421.00 H 696.00 Z" fill="#EA580C"/>
+<text x="912.00" y="413.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#C2410C">Timeout 1</text>
+</g>
+<g data-case="duplicate-data" data-elapsed-ms="25.5712" data-order-retries="0" data-timeout-retries="0">
+<text x="202" y="468.30" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="15.5" font-weight="600" fill="#0F172A">duplicate-data</text>
+<path d="M 228.00 450.00 H 327.86 Q 333.86 450.00 333.86 456.00 V 470.00 Q 333.86 476.00 327.86 476.00 H 228.00 Z" fill="#2563EB"/>
+<text x="342.86" y="468.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14.5" font-weight="700" fill="#1D4ED8">25.57 ms</text>
+<text x="706.00" y="468.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="600" fill="#64748B">0</text>
+</g>
+<g data-case="corrupt-data" data-elapsed-ms="26.2128" data-order-retries="1" data-timeout-retries="0">
+<text x="202" y="523.30" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="15.5" font-weight="600" fill="#0F172A">corrupt-data</text>
+<path d="M 228.00 505.00 H 330.52 Q 336.52 505.00 336.52 511.00 V 525.00 Q 336.52 531.00 330.52 531.00 H 228.00 Z" fill="#2563EB"/>
+<text x="345.52" y="523.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14.5" font-weight="700" fill="#1D4ED8">26.21 ms</text>
+<path d="M 696.00 505.00 H 897.00 Q 903.00 505.00 903.00 511.00 V 525.00 Q 903.00 531.00 897.00 531.00 H 696.00 Z" fill="#0D9488"/>
+<text x="912.00" y="523.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#0F766E">Order 1</text>
+</g>
+<g data-case="corrupt-request" data-elapsed-ms="24.5744" data-order-retries="1" data-timeout-retries="0">
+<text x="202" y="578.30" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="15.5" font-weight="600" fill="#0F172A">corrupt-request</text>
+<path d="M 228.00 560.00 H 323.74 Q 329.74 560.00 329.74 566.00 V 580.00 Q 329.74 586.00 323.74 586.00 H 228.00 Z" fill="#2563EB"/>
+<text x="338.74" y="578.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14.5" font-weight="700" fill="#1D4ED8">24.57 ms</text>
+<path d="M 696.00 560.00 H 897.00 Q 903.00 560.00 903.00 566.00 V 580.00 Q 903.00 586.00 897.00 586.00 H 696.00 Z" fill="#0D9488"/>
+<text x="912.00" y="578.00" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#0F766E">Order 1</text>
+</g>
+<line x1="48" y1="666" x2="1232" y2="666" stroke="#E2E8F0" stroke-width="1"/>
+<text x="48" y="690" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.2" fill="#64748B">Source: bonus/summary.json · Time labels rounded to 2 decimals; bar lengths use full precision · All runs: byte_equal = true</text>
+<text x="1232" y="690" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.2" fill="#64748B">Zero-based horizontal bars</text>
+</svg>
