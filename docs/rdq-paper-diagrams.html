@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RDQ Paper Diagrams</title>
+<style>
+  :root {
+    color-scheme: dark;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    padding: 40px 24px 64px;
+    background: #0b1220;
+    color: #ededed;
+    font-family: "Segoe UI", Arial, sans-serif;
+    line-height: 1.6;
+  }
+  main {
+    max-width: 1040px;
+    margin: 0 auto;
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-size: 32px;
+    letter-spacing: -0.02em;
+  }
+  .subtitle {
+    margin: 0 0 36px;
+    color: #9ca3af;
+    font-size: 15px;
+  }
+  section {
+    margin: 0 0 44px;
+    padding: 24px;
+    background: #111a2e;
+    border: 1px solid #23314f;
+    border-radius: 14px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 20px;
+  }
+  .note {
+    margin: 0 0 20px;
+    color: #b6c2d9;
+    font-size: 14px;
+  }
+  .diagram {
+    display: flex;
+    justify-content: center;
+    padding: 16px;
+    background: #0f172a;
+    border: 1px solid #1e2b45;
+    border-radius: 10px;
+    overflow-x: auto;
+  }
+  .diagram svg {
+    display: block;
+    height: auto;
+  }
+  .diagram-small svg {
+    max-width: 380px;
+  }
+  .diagram-medium svg {
+    max-width: 460px;
+  }
+  .diagram-wide svg {
+    max-width: 960px;
+  }
+  footer {
+    color: #8b98b1;
+    font-size: 13px;
+    margin-top: 8px;
+  }
+  footer a {
+    color: #93c5fd;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>RDQ Paper Diagrams</h1>
+  <p class="subtitle">
+    Visual notes for Albalawi (2026), <em>An Efficient Receiver-Driven Automatic Repeat Request (RDQ)
+    for Transport Protocols on the Internet</em>, Electronics 15(4), 802.
+  </p>
+
+  <section>
+    <h2>1. NextSeq(): retransmission-first scheduling</h2>
+    <p class="note">
+      Decision flow inside the receiver when it is allowed to send a new SNACK. The receiver scans
+      the EAQ from <code>RCV.UNA</code> to <code>RCV.END</code>. If an entry has <code>RTX=true</code>,
+      that entry is retransmitted, its <code>RTX</code> and <code>OOO</code> fields are reset, its
+      <code>TS</code> is updated, and it moves to the tail of the EAQ. Otherwise a new request is
+      taken from <code>RCV.NXT</code> and appended to the EAQ. (Section 4.2)
+    </p>
+    <div class="diagram diagram-small">
+      <svg font-family="-apple-system-body, ui-sans-serif, -apple-system, system-ui, &quot;Segoe UI&quot;, Helvetica, &quot;Apple Color Emoji&quot;, Arial, sans-serif, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;" font-weight="400" data-d-component="svg" fill="currentColor" style="color:rgb(237, 237, 237)" viewBox="0 0 320 290" width="100%" xmlns="http://www.w3.org/2000/svg"><rect x="100" y="5" width="120" height="35" rx="7" fill="#2563eb"/><text x="160" y="27" fill="white" font-size="13" text-anchor="middle">NextSeq()</text><path d="M160 40 V64" stroke="currentColor" fill="none"/><polygon points="156,58 164,58 160,65" fill="currentColor"/><path d="M160 65 L270 105 L160 145 L50 105 Z" fill="#f59e0b" fill-opacity=".15" stroke="#d97706"/><text x="160" y="101" font-size="12" fill="currentColor" text-anchor="middle">RTX = true?</text><text x="160" y="118" font-size="11" fill="currentColor" text-anchor="middle">EAQ</text><path d="M50 105 H35 V175 M270 105 H285 V175" stroke="currentColor" fill="none"/><text x="49" y="154" font-size="11" fill="#16a34a">Yes</text><text x="267" y="154" font-size="11" fill="#dc2626">No</text><rect x="4" y="175" width="148" height="83" rx="6" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><rect x="168" y="175" width="148" height="83" rx="6" fill="#2563eb" fill-opacity=".1" stroke="#2563eb"/><g font-size="11" fill="currentColor" text-anchor="middle"><text x="78" y="194">Retransmission</text><text x="78" y="213">RTX = false, OOO = 0</text><text x="78" y="230">Update TS</text><text x="78" y="247">Move to EAQ End</text><text x="242" y="194">New Request</text><text x="242" y="213">Select RCV.NXT</text><text x="242" y="230">Append to EAQ</text><text x="242" y="247">Update variables</text></g></svg>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Figure 4: EAQ order-based loss recovery</h2>
+    <p class="note">
+      Four-step walkthrough with a window of four SNACKs. Out-of-order data arrivals increment
+      <code>SNACK.OOO</code> for earlier queued requests; reaching the threshold of three sets
+      <code>RTX=true</code> and moves the receiver to <code>RECOVERY</code>. The lost SNACK is
+      retransmitted, reinserted at the EAQ tail with a fresh timestamp, and RTO restarts.
+      (Section 4.3)
+    </p>
+    <div class="diagram diagram-wide">
+      <svg font-family="-apple-system-body, ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="400" fill="currentColor" style="color:rgb(237, 237, 237)" viewBox="0 0 960 800" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <style>
+      .panel { fill: #2563eb; fill-opacity: .06; stroke: #2563eb; stroke-opacity: .3; }
+      .cell { fill: #2563eb; fill-opacity: .08; stroke: #2563eb; stroke-opacity: .4; }
+      .snack { fill: #60a5fa; }
+      .data { fill: #34d399; }
+      .muted { fill: currentColor; opacity: .72; }
+      .row-label { font-size: 10.5px; fill: currentColor; opacity: .8; }
+      .val { font-size: 11px; fill: currentColor; text-anchor: middle; }
+      .hi-amber { fill: #d97706; fill-opacity: .22; stroke: #d97706; }
+      .hi-red { fill: #dc2626; fill-opacity: .22; stroke: #dc2626; }
+      .hi-green { fill: #16a34a; fill-opacity: .22; stroke: #16a34a; }
+      .hi-blue { fill: #2563eb; fill-opacity: .25; stroke: #60a5fa; }
+      .val-amber { fill: #f59e0b; font-weight: 700; }
+      .val-red { fill: #f87171; font-weight: 700; }
+      .val-green { fill: #4ade80; font-weight: 700; }
+      .val-blue { fill: #93c5fd; font-weight: 700; }
+      .callout { rx: 8; fill-opacity: .08; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <!-- (a) Initial SNACKs -->
+  <g transform="translate(16,16)">
+    <rect class="panel" x="0" y="0" width="450" height="350" rx="12"/>
+    <text x="16" y="26" font-size="13" font-weight="600">(a) Initial SNACKs</text>
+    <text x="16" y="43" font-size="10.5" class="muted">Window size = 4 SNACKs</text>
+
+    <g font-size="11.5">
+      <text x="20" y="82" class="snack">&#8592; SNACK(0)</text>
+      <text x="20" y="106" class="snack">&#8592; SNACK(1)</text>
+      <text x="20" y="130" class="snack">&#8592; SNACK(2)</text>
+      <text x="20" y="154" class="snack">&#8592; SNACK(3)</text>
+    </g>
+
+    <g>
+      <text x="182" y="94" class="row-label">SNACK.SEQ</text>
+      <text x="182" y="118" class="row-label">SNACK.TS</text>
+      <text x="182" y="142" class="row-label">SNACK.OOO</text>
+      <text x="182" y="166" class="row-label">SNACK.RTX</text>
+      <rect class="cell" x="284" y="78" width="34" height="24" rx="4"/><text class="val" x="301" y="94">0</text>
+      <rect class="cell" x="318" y="78" width="34" height="24" rx="4"/><text class="val" x="335" y="94">1</text>
+      <rect class="cell" x="352" y="78" width="34" height="24" rx="4"/><text class="val" x="369" y="94">2</text>
+      <rect class="cell" x="386" y="78" width="34" height="24" rx="4"/><text class="val" x="403" y="94">3</text>
+
+      <rect class="cell" x="284" y="102" width="34" height="24" rx="4"/><text class="val" x="301" y="118">0</text>
+      <rect class="cell" x="318" y="102" width="34" height="24" rx="4"/><text class="val" x="335" y="118">0</text>
+      <rect class="cell" x="352" y="102" width="34" height="24" rx="4"/><text class="val" x="369" y="118">0</text>
+      <rect class="cell" x="386" y="102" width="34" height="24" rx="4"/><text class="val" x="403" y="118">0</text>
+
+      <rect class="cell" x="284" y="126" width="34" height="24" rx="4"/><text class="val" x="301" y="142">0</text>
+      <rect class="cell" x="318" y="126" width="34" height="24" rx="4"/><text class="val" x="335" y="142">0</text>
+      <rect class="cell" x="352" y="126" width="34" height="24" rx="4"/><text class="val" x="369" y="142">0</text>
+      <rect class="cell" x="386" y="126" width="34" height="24" rx="4"/><text class="val" x="403" y="142">0</text>
+
+      <rect class="cell" x="284" y="150" width="34" height="24" rx="4"/><text class="val" x="301" y="166">0</text>
+      <rect class="cell" x="318" y="150" width="34" height="24" rx="4"/><text class="val" x="335" y="166">0</text>
+      <rect class="cell" x="352" y="150" width="34" height="24" rx="4"/><text class="val" x="369" y="166">0</text>
+      <rect class="cell" x="386" y="150" width="34" height="24" rx="4"/><text class="val" x="403" y="166">0</text>
+    </g>
+
+    <rect class="callout" x="16" y="204" width="418" height="50" fill="#2563eb" stroke="#2563eb"/>
+    <text x="28" y="224" font-size="11" fill="#93c5fd" font-weight="600">Start RTO</text>
+    <text x="28" y="242" font-size="10.5" class="muted">Four SNACKs are sent and recorded in transmission order.</text>
+    <text x="16" y="286" font-size="10.5" class="muted">State: OPEN &#183; threshold = 3 &#183; RTO: running</text>
+  </g>
+
+  <!-- (b) Out-of-order arrivals -->
+  <g transform="translate(494,16)">
+    <rect class="panel" x="0" y="0" width="450" height="350" rx="12"/>
+    <text x="16" y="26" font-size="13" font-weight="600">(b) Out-of-order arrivals</text>
+    <text x="16" y="43" font-size="10.5" class="muted">Data(1) and Data(2) arrive; window slides</text>
+
+    <g font-size="11.5">
+      <text x="20" y="82" class="data">&#8594; Data(1)</text>
+      <text x="20" y="106" class="data">&#8594; Data(2)</text>
+      <text x="20" y="130" class="snack">&#8592; SNACK(4)</text>
+      <text x="20" y="154" class="snack">&#8592; SNACK(5)</text>
+    </g>
+
+    <g>
+      <text x="182" y="94" class="row-label">SNACK.SEQ</text>
+      <text x="182" y="118" class="row-label">SNACK.TS</text>
+      <text x="182" y="142" class="row-label">SNACK.OOO</text>
+      <text x="182" y="166" class="row-label">SNACK.RTX</text>
+      <rect class="cell" x="284" y="78" width="34" height="24" rx="4"/><text class="val" x="301" y="94">0</text>
+      <rect class="cell" x="318" y="78" width="34" height="24" rx="4"/><text class="val" x="335" y="94">3</text>
+      <rect class="cell" x="352" y="78" width="34" height="24" rx="4"/><text class="val" x="369" y="94">4</text>
+      <rect class="cell" x="386" y="78" width="34" height="24" rx="4"/><text class="val" x="403" y="94">5</text>
+
+      <rect class="cell" x="284" y="102" width="34" height="24" rx="4"/><text class="val" x="301" y="118">0</text>
+      <rect class="cell" x="318" y="102" width="34" height="24" rx="4"/><text class="val" x="335" y="118">0</text>
+      <rect class="cell" x="352" y="102" width="34" height="24" rx="4"/><text class="val" x="369" y="118">0</text>
+      <rect class="cell" x="386" y="102" width="34" height="24" rx="4"/><text class="val" x="403" y="118">0</text>
+
+      <rect class="hi-amber" x="284" y="126" width="34" height="24" rx="4"/><text class="val val-amber" x="301" y="142">2</text>
+      <rect class="cell" x="318" y="126" width="34" height="24" rx="4"/><text class="val" x="335" y="142">0</text>
+      <rect class="cell" x="352" y="126" width="34" height="24" rx="4"/><text class="val" x="369" y="142">0</text>
+      <rect class="cell" x="386" y="126" width="34" height="24" rx="4"/><text class="val" x="403" y="142">0</text>
+
+      <rect class="cell" x="284" y="150" width="34" height="24" rx="4"/><text class="val" x="301" y="166">0</text>
+      <rect class="cell" x="318" y="150" width="34" height="24" rx="4"/><text class="val" x="335" y="166">0</text>
+      <rect class="cell" x="352" y="150" width="34" height="24" rx="4"/><text class="val" x="369" y="166">0</text>
+      <rect class="cell" x="386" y="150" width="34" height="24" rx="4"/><text class="val" x="403" y="166">0</text>
+    </g>
+
+    <rect class="callout" x="16" y="204" width="418" height="50" fill="#d97706" stroke="#d97706"/>
+    <text x="28" y="224" font-size="11" fill="#f59e0b" font-weight="600">Two out-of-order arrivals</text>
+    <text x="28" y="242" font-size="10.5" class="muted">SNACK.OOO for the first queued SNACK (SNACK(0)) becomes 2.</text>
+    <text x="16" y="286" font-size="10.5" class="muted">State: OPEN &#183; threshold = 3 &#183; RTO: running</text>
+  </g>
+
+  <!-- (c) Threshold reached -->
+  <g transform="translate(16,386)">
+    <rect class="panel" x="0" y="0" width="450" height="350" rx="12"/>
+    <text x="16" y="26" font-size="13" font-weight="600">(c) Threshold reached</text>
+    <text x="16" y="43" font-size="10.5" class="muted">Third out-of-order data segment arrives</text>
+
+    <g font-size="11.5">
+      <text x="20" y="82" class="data">&#8594; Data(3)</text>
+      <text x="20" y="106" class="muted" font-size="10.5">OOO[SNACK(0)] reaches 3</text>
+    </g>
+
+    <g>
+      <text x="182" y="94" class="row-label">SNACK.SEQ</text>
+      <text x="182" y="118" class="row-label">SNACK.TS</text>
+      <text x="182" y="142" class="row-label">SNACK.OOO</text>
+      <text x="182" y="166" class="row-label">SNACK.RTX</text>
+      <rect class="cell" x="284" y="78" width="34" height="24" rx="4"/><text class="val" x="301" y="94">0</text>
+      <rect class="cell" x="318" y="78" width="34" height="24" rx="4"/><text class="val" x="335" y="94">4</text>
+      <rect class="cell" x="352" y="78" width="34" height="24" rx="4"/><text class="val" x="369" y="94">5</text>
+      <rect class="cell" x="386" y="78" width="34" height="24" rx="4"/><text class="val" x="403" y="94"></text>
+
+      <rect class="cell" x="284" y="102" width="34" height="24" rx="4"/><text class="val" x="301" y="118">0</text>
+      <rect class="cell" x="318" y="102" width="34" height="24" rx="4"/><text class="val" x="335" y="118">0</text>
+      <rect class="cell" x="352" y="102" width="34" height="24" rx="4"/><text class="val" x="369" y="118">0</text>
+      <rect class="cell" x="386" y="102" width="34" height="24" rx="4"/><text class="val" x="403" y="118"></text>
+
+      <rect class="hi-red" x="284" y="126" width="34" height="24" rx="4"/><text class="val val-red" x="301" y="142">3</text>
+      <rect class="cell" x="318" y="126" width="34" height="24" rx="4"/><text class="val" x="335" y="142">0</text>
+      <rect class="cell" x="352" y="126" width="34" height="24" rx="4"/><text class="val" x="369" y="142">0</text>
+      <rect class="cell" x="386" y="126" width="34" height="24" rx="4"/><text class="val" x="403" y="142"></text>
+
+      <rect class="hi-green" x="284" y="150" width="34" height="24" rx="4"/><text class="val val-green" x="301" y="166">1</text>
+      <rect class="cell" x="318" y="150" width="34" height="24" rx="4"/><text class="val" x="335" y="166">0</text>
+      <rect class="cell" x="352" y="150" width="34" height="24" rx="4"/><text class="val" x="369" y="166">0</text>
+      <rect class="cell" x="386" y="150" width="34" height="24" rx="4"/><text class="val" x="403" y="166"></text>
+    </g>
+
+    <rect class="callout" x="16" y="204" width="418" height="50" fill="#dc2626" stroke="#dc2626"/>
+    <text x="28" y="224" font-size="11" fill="#f87171" font-weight="600">Loss detected: RTX = true for SNACK(0)</text>
+    <text x="28" y="242" font-size="10.5" class="muted">Move to RECOVERY state; out-of-order threshold drops 3 &#8594; 1.</text>
+    <text x="16" y="286" font-size="10.5" class="muted">State: RECOVERY &#183; threshold = 1 &#183; RTO: running</text>
+  </g>
+
+  <!-- (d) Retransmit and reinsert -->
+  <g transform="translate(494,386)">
+    <rect class="panel" x="0" y="0" width="450" height="350" rx="12"/>
+    <text x="16" y="26" font-size="13" font-weight="600">(d) Retransmit &amp; reinsert</text>
+    <text x="16" y="43" font-size="10.5" class="muted">Lost SNACK is retransmitted; timer restarts</text>
+
+    <g font-size="11.5">
+      <text x="20" y="82" class="snack">&#8592; SNACK(0) (retransmit)</text>
+      <text x="20" y="106" class="snack">&#8592; SNACK(6)</text>
+    </g>
+
+    <g>
+      <text x="182" y="94" class="row-label">SNACK.SEQ</text>
+      <text x="182" y="118" class="row-label">SNACK.TS</text>
+      <text x="182" y="142" class="row-label">SNACK.OOO</text>
+      <text x="182" y="166" class="row-label">SNACK.RTX</text>
+      <rect class="cell" x="284" y="78" width="34" height="24" rx="4"/><text class="val" x="301" y="94">4</text>
+      <rect class="cell" x="318" y="78" width="34" height="24" rx="4"/><text class="val" x="335" y="94">5</text>
+      <rect class="cell" x="352" y="78" width="34" height="24" rx="4"/><text class="val" x="369" y="94">0</text>
+      <rect class="cell" x="386" y="78" width="34" height="24" rx="4"/><text class="val" x="403" y="94">6</text>
+
+      <rect class="cell" x="284" y="102" width="34" height="24" rx="4"/><text class="val" x="301" y="118">0</text>
+      <rect class="cell" x="318" y="102" width="34" height="24" rx="4"/><text class="val" x="335" y="118">0</text>
+      <rect class="hi-blue" x="352" y="102" width="34" height="24" rx="4"/><text class="val val-blue" x="369" y="118">1</text>
+      <rect class="cell" x="386" y="102" width="34" height="24" rx="4"/><text class="val" x="403" y="118">0</text>
+
+      <rect class="cell" x="284" y="126" width="34" height="24" rx="4"/><text class="val" x="301" y="142">0</text>
+      <rect class="cell" x="318" y="126" width="34" height="24" rx="4"/><text class="val" x="335" y="142">0</text>
+      <rect class="cell" x="352" y="126" width="34" height="24" rx="4"/><text class="val" x="369" y="142">0</text>
+      <rect class="cell" x="386" y="126" width="34" height="24" rx="4"/><text class="val" x="403" y="142">0</text>
+
+      <rect class="cell" x="284" y="150" width="34" height="24" rx="4"/><text class="val" x="301" y="166">0</text>
+      <rect class="cell" x="318" y="150" width="34" height="24" rx="4"/><text class="val" x="335" y="166">0</text>
+      <rect class="cell" x="352" y="150" width="34" height="24" rx="4"/><text class="val" x="369" y="166">0</text>
+      <rect class="cell" x="386" y="150" width="34" height="24" rx="4"/><text class="val" x="403" y="166">0</text>
+    </g>
+
+    <rect class="callout" x="16" y="204" width="418" height="50" fill="#16a34a" stroke="#16a34a"/>
+    <text x="28" y="224" font-size="11" fill="#4ade80" font-weight="600">Reinserted at EAQ tail; Restart RTO</text>
+    <text x="28" y="242" font-size="10.5" class="muted">SNACK(0) gets a fresh TS, OOO = 0 and RTX = false; SNACK(6) appended.</text>
+    <text x="16" y="286" font-size="10.5" class="muted">State: RECOVERY &#183; threshold = 1 &#183; RTO: restarted</text>
+  </g>
+
+  <text x="480" y="762" font-size="11.5" text-anchor="middle" class="muted">Figure 4 &#8212; Loss recovery in RDQ using the EAQ list (window size = 4 SNACKs).</text>
+  <text x="480" y="782" font-size="10.5" text-anchor="middle" class="muted">Left: event sequence (SNACK transmissions and data arrivals). Right: EAQ state update after each event.</text>
+</svg>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Receiver loss-recovery state machine</h2>
+    <p class="note">
+      Receiver states for order-based and timer-based recovery. <code>OPEN</code> uses an
+      out-of-order threshold of 3; <code>RECOVERY</code> lowers the threshold to 1 and returns to
+      <code>OPEN</code> at the recovery point; <code>TIMEOUT</code> is entered when the
+      retransmission timer expires and uses timer-based recovery. (Sections 4.3&#8211;4.4)
+    </p>
+    <div class="diagram diagram-medium">
+      <svg font-family="iranyekan, sans-serif" font-weight="400" data-d-component="svg" fill="currentColor" style="color:rgb(237, 237, 237)" viewBox="0 0 320 190" width="100%" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="20" width="110" height="58" rx="9" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><rect x="202" y="20" width="110" height="58" rx="9" fill="#f59e0b" fill-opacity=".12" stroke="#d97706"/><rect x="105" y="132" width="110" height="52" rx="9" fill="#ef4444" fill-opacity=".12" stroke="#dc2626"/><g text-anchor="middle" fill="currentColor"><text x="63" y="43" font-size="13" font-weight="bold">OPEN</text><text x="63" y="62" font-size="11">Threshold = 3</text><text x="257" y="43" font-size="13" font-weight="bold">RECOVERY</text><text x="257" y="62" font-size="11">Threshold = 1</text><text x="160" y="155" font-size="13" font-weight="bold">TIMEOUT</text><text x="160" y="172" font-size="10">Timer-based recovery</text></g><path d="M118 33 H202" stroke="#d97706" stroke-width="1.5"/><polygon points="195,29 195,37 202,33" fill="#d97706"/><text x="160" y="25" text-anchor="middle" fill="currentColor" font-size="10">OOO = 3</text><path d="M202 65 H118" stroke="#16a34a" stroke-width="1.5"/><polygon points="125,61 125,69 118,65" fill="#16a34a"/><text x="160" y="88" text-anchor="middle" fill="currentColor" font-size="10">Recovery point</text></svg>
+
+    </div>
+  </section>
+
+  <footer>
+    Source paper:
+    <a href="../src/Albalawi_2026_RDQ_receiver_driven_ARQ.pdf">Albalawi_2026_RDQ_receiver_driven_ARQ.pdf</a>
+  </footer>
+</main>
+</body>
+</html>
