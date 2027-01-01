@@ -1,0 +1,49 @@
+  0.000000 ms  send SNACK seq=0 attempt=1
+  0.000000 ms  send SNACK seq=1 attempt=1
+  0.000000 ms  send SNACK seq=2 attempt=1
+  0.000000 ms  send SNACK seq=3 attempt=1
+  2.068800 ms  send DATA seq=0 attempt=1
+  2.137600 ms  send DATA seq=1 attempt=1
+  2.206400 ms  send DATA seq=2 attempt=1
+  2.275200 ms  send DATA seq=3 attempt=1
+  5.776000 ms  receive DATA seq=0 attempt=1 rtt_ms=5.776000
+  5.776000 ms  deliver seq=0
+  5.776000 ms  send SNACK seq=4 attempt=1
+  7.483200 ms  receive DATA seq=1 attempt=1 rtt_ms=7.483200
+  7.483200 ms  deliver seq=1
+  7.483200 ms  send SNACK seq=5 attempt=1
+  7.844800 ms  send DATA seq=4 attempt=1
+  9.190400 ms  receive DATA seq=2 attempt=1 rtt_ms=9.190400
+  9.190400 ms  deliver seq=2
+  9.190400 ms  send SNACK seq=6 attempt=1
+  9.552000 ms  send DATA seq=5 attempt=1
+ 10.897600 ms  receive DATA seq=3 attempt=1 rtt_ms=10.897600
+ 10.897600 ms  deliver seq=3
+ 10.897600 ms  send SNACK seq=7 attempt=1
+ 11.259200 ms  send DATA seq=6 attempt=1
+ 12.604800 ms  receive DATA seq=4 attempt=1 rtt_ms=6.828800
+ 12.604800 ms  deliver seq=4
+ 12.604800 ms  send SNACK seq=8 attempt=1
+ 12.966400 ms  send DATA seq=7 attempt=1
+ 14.312000 ms  receive DATA seq=5 attempt=1 rtt_ms=6.828800
+ 14.312000 ms  deliver seq=5
+ 14.312000 ms  send SNACK seq=9 attempt=1
+ 14.673600 ms  send DATA seq=8 attempt=1
+ 16.019200 ms  receive DATA seq=6 attempt=1 rtt_ms=6.828800
+ 16.019200 ms  deliver seq=6
+ 16.019200 ms  send SNACK seq=10 attempt=1
+ 16.380800 ms  send DATA seq=9 attempt=1
+ 17.726400 ms  receive DATA seq=7 attempt=1 rtt_ms=6.828800
+ 17.726400 ms  deliver seq=7
+ 17.726400 ms  send SNACK seq=11 attempt=1
+ 18.088000 ms  send DATA seq=10 attempt=1
+ 19.433600 ms  receive DATA seq=8 attempt=1 rtt_ms=6.828800
+ 19.433600 ms  deliver seq=8
+ 19.795200 ms  send DATA seq=11 attempt=1
+ 21.140800 ms  receive DATA seq=9 attempt=1 rtt_ms=6.828800
+ 21.140800 ms  deliver seq=9
+ 22.848000 ms  receive DATA seq=10 attempt=1 rtt_ms=6.828800
+ 22.848000 ms  deliver seq=10
+ 23.684800 ms  receive DATA seq=11 attempt=1 rtt_ms=5.958400
+ 23.684800 ms  deliver seq=11
+ 23.684800 ms  complete bytes=11744

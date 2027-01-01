@@ -1,0 +1,162 @@
+[
+  {
+    "case": "no-loss",
+    "bytes": 11744,
+    "chunks": 12,
+    "device_drops": {
+      "SNACK": 0,
+      "DATA": 0
+    },
+    "order_retries": 0,
+    "timeout_retries": 0,
+    "retries": 0,
+    "duplicates_ignored": 0,
+    "corrupted_sent": 0,
+    "corrupted_ignored": 0,
+    "elapsed_ms": 23.6848,
+    "byte_equal": true,
+    "sha256": "03e390acef0286310c5c1d4935351af5037468460490a221e85b5d4c83a0e201",
+    "received_file": "no-loss.received.bin",
+    "trace_file": "no-loss.trace"
+  },
+  {
+    "case": "data-loss",
+    "bytes": 11744,
+    "chunks": 12,
+    "device_drops": {
+      "SNACK": 0,
+      "DATA": 1
+    },
+    "order_retries": 1,
+    "timeout_retries": 0,
+    "retries": 1,
+    "duplicates_ignored": 0,
+    "corrupted_sent": 0,
+    "corrupted_ignored": 0,
+    "elapsed_ms": 26.0464,
+    "byte_equal": true,
+    "sha256": "03e390acef0286310c5c1d4935351af5037468460490a221e85b5d4c83a0e201",
+    "received_file": "data-loss.received.bin",
+    "trace_file": "data-loss.trace"
+  },
+  {
+    "case": "retransmission-loss",
+    "bytes": 11744,
+    "chunks": 12,
+    "device_drops": {
+      "SNACK": 0,
+      "DATA": 2
+    },
+    "order_retries": 2,
+    "timeout_retries": 0,
+    "retries": 2,
+    "duplicates_ignored": 0,
+    "corrupted_sent": 0,
+    "corrupted_ignored": 0,
+    "elapsed_ms": 28.408,
+    "byte_equal": true,
+    "sha256": "03e390acef0286310c5c1d4935351af5037468460490a221e85b5d4c83a0e201",
+    "received_file": "retransmission-loss.received.bin",
+    "trace_file": "retransmission-loss.trace"
+  },
+  {
+    "case": "request-loss",
+    "bytes": 11744,
+    "chunks": 12,
+    "device_drops": {
+      "SNACK": 1,
+      "DATA": 0
+    },
+    "order_retries": 1,
+    "timeout_retries": 0,
+    "retries": 1,
+    "duplicates_ignored": 0,
+    "corrupted_sent": 0,
+    "corrupted_ignored": 0,
+    "elapsed_ms": 24.408,
+    "byte_equal": true,
+    "sha256": "03e390acef0286310c5c1d4935351af5037468460490a221e85b5d4c83a0e201",
+    "received_file": "request-loss.received.bin",
+    "trace_file": "request-loss.trace"
+  },
+  {
+    "case": "tail-loss",
+    "bytes": 11744,
+    "chunks": 12,
+    "device_drops": {
+      "SNACK": 0,
+      "DATA": 1
+    },
+    "order_retries": 0,
+    "timeout_retries": 1,
+    "retries": 1,
+    "duplicates_ignored": 0,
+    "corrupted_sent": 0,
+    "corrupted_ignored": 0,
+    "elapsed_ms": 87.7536,
+    "byte_equal": true,
+    "sha256": "03e390acef0286310c5c1d4935351af5037468460490a221e85b5d4c83a0e201",
+    "received_file": "tail-loss.received.bin",
+    "trace_file": "tail-loss.trace"
+  },
+  {
+    "case": "duplicate-data",
+    "bytes": 11744,
+    "chunks": 12,
+    "device_drops": {
+      "SNACK": 0,
+      "DATA": 0
+    },
+    "order_retries": 0,
+    "timeout_retries": 0,
+    "retries": 0,
+    "duplicates_ignored": 1,
+    "corrupted_sent": 0,
+    "corrupted_ignored": 0,
+    "elapsed_ms": 25.392,
+    "byte_equal": true,
+    "sha256": "03e390acef0286310c5c1d4935351af5037468460490a221e85b5d4c83a0e201",
+    "received_file": "duplicate-data.received.bin",
+    "trace_file": "duplicate-data.trace"
+  },
+  {
+    "case": "corrupt-data",
+    "bytes": 11744,
+    "chunks": 12,
+    "device_drops": {
+      "SNACK": 0,
+      "DATA": 0
+    },
+    "order_retries": 1,
+    "timeout_retries": 0,
+    "retries": 1,
+    "duplicates_ignored": 0,
+    "corrupted_sent": 1,
+    "corrupted_ignored": 1,
+    "elapsed_ms": 26.0464,
+    "byte_equal": true,
+    "sha256": "03e390acef0286310c5c1d4935351af5037468460490a221e85b5d4c83a0e201",
+    "received_file": "corrupt-data.received.bin",
+    "trace_file": "corrupt-data.trace"
+  },
+  {
+    "case": "corrupt-request",
+    "bytes": 11744,
+    "chunks": 12,
+    "device_drops": {
+      "SNACK": 0,
+      "DATA": 0
+    },
+    "order_retries": 1,
+    "timeout_retries": 0,
+    "retries": 1,
+    "duplicates_ignored": 0,
+    "corrupted_sent": 1,
+    "corrupted_ignored": 1,
+    "elapsed_ms": 24.408,
+    "byte_equal": true,
+    "sha256": "03e390acef0286310c5c1d4935351af5037468460490a221e85b5d4c83a0e201",
+    "received_file": "corrupt-request.received.bin",
+    "trace_file": "corrupt-request.trace"
+  }
+]
