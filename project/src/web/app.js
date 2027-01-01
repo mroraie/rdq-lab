@@ -2326,14 +2326,11 @@
     ui.fileLimit.textContent = ` Limit ${formatBytes(config.max_input_bytes)}.`;
 
     const allCase = config.all_case || "all";
-    const names = [allCase, ...config.cases];
+    const names = config.cases.filter(name => name !== allCase);
     ui.sceneList.replaceChildren();
     for (const [index, name] of names.entries()) {
       const copy = caseCopy(name);
-      const option = el(
-        "label",
-        `scene-option${name === allCase ? " is-wide" : ""}`
-      );
+      const option = el("label", "scene-option");
       const input = document.createElement("input");
       input.type = "radio";
       input.name = "run-case";
@@ -2419,7 +2416,8 @@
   async function startRun() {
     if (app.running || !app.config) return;
     const selected = ui.sceneList.querySelector('input[name="run-case"]:checked');
-    const caseName = selected ? selected.value : app.config.all_case || "all";
+    if (!selected) return;
+    const caseName = selected.value;
 
     updateRunButton(true);
     app.activeRunId = null;
