@@ -1,0 +1,270 @@
+{
+  "experiment": "controlled first-attempt DATA packet-loss rate sweep",
+  "rates_percent": [
+    0,
+    5,
+    10,
+    20
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "chunks": 100,
+  "chunk_bytes": 1024,
+  "payload_bytes": 102400,
+  "trials_planned": 40,
+  "trials_attempted": 40,
+  "trials_succeeded": 40,
+  "trials_failed": 0,
+  "reliability_all_trials": 1.0,
+  "all_byte_equal": true,
+  "all_drops_confirmed": true,
+  "per_rate": [
+    {
+      "rate_percent": 0,
+      "expected_drops_per_trial": 0,
+      "planned_trials": 10,
+      "trials_attempted": 10,
+      "trials_succeeded": 10,
+      "trials_failed": 0,
+      "reliability_all_trials": 1.0,
+      "byte_equal_trials": 10,
+      "drops_confirmed_trials": 10,
+      "all_sampled_drop_counts_exact": true,
+      "completion_delay_ms": {
+        "count": 10,
+        "mean": 176.0816,
+        "stdev": 0.0,
+        "median": 176.0816,
+        "min": 176.0816,
+        "max": 176.0816
+      },
+      "goodput_kbps": {
+        "count": 10,
+        "mean": 4652.388438,
+        "stdev": 0.0,
+        "median": 4652.388438,
+        "min": 4652.388438,
+        "max": 4652.388438
+      },
+      "goodput_bytes_per_s": {
+        "count": 10,
+        "mean": 581548.554761,
+        "stdev": 0.0,
+        "median": 581548.554761,
+        "min": 581548.554761,
+        "max": 581548.554761
+      },
+      "order_retries_total": 0,
+      "timeout_retries_total": 0,
+      "total_retries_total": 0,
+      "mean_order_retries": 0,
+      "mean_timeout_retries": 0,
+      "mean_total_retries": 0,
+      "duplicates_ignored_total": 0,
+      "corrupted_ignored_total": 0
+    },
+    {
+      "rate_percent": 5,
+      "expected_drops_per_trial": 5,
+      "planned_trials": 10,
+      "trials_attempted": 10,
+      "trials_succeeded": 10,
+      "trials_failed": 0,
+      "reliability_all_trials": 1.0,
+      "byte_equal_trials": 10,
+      "drops_confirmed_trials": 10,
+      "all_sampled_drop_counts_exact": true,
+      "completion_delay_ms": {
+        "count": 10,
+        "mean": 200.4056,
+        "stdev": 24.186942,
+        "median": 187.8896,
+        "min": 187.8896,
+        "max": 246.1696
+      },
+      "goodput_kbps": {
+        "count": 10,
+        "mean": 4134.070264,
+        "stdev": 426.902048,
+        "median": 4360.007153,
+        "min": 3327.787022,
+        "max": 4360.007153
+      },
+      "goodput_bytes_per_s": {
+        "count": 10,
+        "mean": 516758.783035,
+        "stdev": 53362.755993,
+        "median": 545000.894142,
+        "min": 415973.377704,
+        "max": 545000.894142
+      },
+      "order_retries_total": 48,
+      "timeout_retries_total": 2,
+      "total_retries_total": 50,
+      "mean_order_retries": 4.8,
+      "mean_timeout_retries": 0.2,
+      "mean_total_retries": 5,
+      "duplicates_ignored_total": 0,
+      "corrupted_ignored_total": 0
+    },
+    {
+      "rate_percent": 10,
+      "expected_drops_per_trial": 10,
+      "planned_trials": 10,
+      "trials_attempted": 10,
+      "trials_succeeded": 10,
+      "trials_failed": 0,
+      "reliability_all_trials": 1.0,
+      "byte_equal_trials": 10,
+      "drops_confirmed_trials": 10,
+      "all_sampled_drop_counts_exact": true,
+      "completion_delay_ms": {
+        "count": 10,
+        "mean": 215.07344,
+        "stdev": 26.861893,
+        "median": 203.1376,
+        "min": 199.056,
+        "max": 270.0176
+      },
+      "goodput_kbps": {
+        "count": 10,
+        "mean": 3854.945509,
+        "stdev": 409.554337,
+        "median": 4032.734462,
+        "min": 3033.87631,
+        "max": 4115.424805
+      },
+      "goodput_bytes_per_s": {
+        "count": 10,
+        "mean": 481868.188576,
+        "stdev": 51194.292153,
+        "median": 504091.80772,
+        "min": 379234.538786,
+        "max": 514428.100635
+      },
+      "order_retries_total": 98,
+      "timeout_retries_total": 2,
+      "total_retries_total": 100,
+      "mean_order_retries": 9.8,
+      "mean_timeout_retries": 0.2,
+      "mean_total_retries": 10,
+      "duplicates_ignored_total": 0,
+      "corrupted_ignored_total": 0
+    },
+    {
+      "rate_percent": 20,
+      "expected_drops_per_trial": 20,
+      "planned_trials": 10,
+      "trials_attempted": 10,
+      "trials_succeeded": 10,
+      "trials_failed": 0,
+      "reliability_all_trials": 1.0,
+      "byte_equal_trials": 10,
+      "drops_confirmed_trials": 10,
+      "all_sampled_drop_counts_exact": true,
+      "completion_delay_ms": {
+        "count": 10,
+        "mean": 277.18432,
+        "stdev": 38.153625,
+        "median": 293.5312,
+        "min": 231.272,
+        "max": 341.3888
+      },
+      "goodput_kbps": {
+        "count": 10,
+        "mean": 3006.911547,
+        "stdev": 417.576082,
+        "median": 2790.952301,
+        "min": 2399.610063,
+        "max": 3542.149504
+      },
+      "goodput_bytes_per_s": {
+        "count": 10,
+        "mean": 375863.943378,
+        "stdev": 52197.010278,
+        "median": 348869.03763,
+        "min": 299951.257921,
+        "max": 442768.687952
+      },
+      "order_retries_total": 193,
+      "timeout_retries_total": 7,
+      "total_retries_total": 200,
+      "mean_order_retries": 19.3,
+      "mean_timeout_retries": 0.7,
+      "mean_total_retries": 20,
+      "duplicates_ignored_total": 0,
+      "corrupted_ignored_total": 0
+    }
+  ],
+  "overall": {
+    "completion_delay_ms": {
+      "count": 40,
+      "mean": 217.18624,
+      "stdev": 45.464713,
+      "median": 200.5576,
+      "min": 176.0816,
+      "max": 341.3888
+    },
+    "goodput_kbps": {
+      "count": 40,
+      "mean": 3912.07894,
+      "stdev": 696.483005,
+      "median": 4084.687208,
+      "min": 2399.610063,
+      "max": 4652.388438
+    },
+    "goodput_bytes_per_s": {
+      "count": 40,
+      "mean": 489009.867438,
+      "stdev": 87060.37563,
+      "median": 510585.900994,
+      "min": 299951.257921,
+      "max": 581548.554761
+    },
+    "order_retries_total": 339,
+    "timeout_retries_total": 11,
+    "total_retries_total": 350
+  },
+  "paired_vs_0_percent": [
+    {
+      "rate_percent": 5,
+      "paired_seeds": 10,
+      "mean_completion_delay_delta_ms": 24.324,
+      "min_completion_delay_delta_ms": 11.808,
+      "max_completion_delay_delta_ms": 70.088,
+      "seeds_with_higher_delay": 10,
+      "mean_goodput_delta_kbps": -518.318174,
+      "mean_total_retries_delta": 5
+    },
+    {
+      "rate_percent": 10,
+      "paired_seeds": 10,
+      "mean_completion_delay_delta_ms": 38.99184,
+      "min_completion_delay_delta_ms": 22.9744,
+      "max_completion_delay_delta_ms": 93.936,
+      "seeds_with_higher_delay": 10,
+      "mean_goodput_delta_kbps": -797.442929,
+      "mean_total_retries_delta": 10
+    },
+    {
+      "rate_percent": 20,
+      "paired_seeds": 10,
+      "mean_completion_delay_delta_ms": 101.10272,
+      "min_completion_delay_delta_ms": 55.1904,
+      "max_completion_delay_delta_ms": 165.3072,
+      "seeds_with_higher_delay": 10,
+      "mean_goodput_delta_kbps": -1645.476891,
+      "mean_total_retries_delta": 20
+    }
+  ]
+}
