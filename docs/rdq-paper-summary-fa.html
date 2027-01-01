@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>خلاصه مقاله RDQ — درس انتقال داده</title>
+<style>
+  @font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Regular.ttf'); font-weight: 400; font-style: normal; }
+  @font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Bold.ttf'); font-weight: 700; font-style: normal; }
+  @font-face { font-family: 'Lato'; src: url('fonts/Lato-Regular.ttf'); font-weight: 400; font-style: normal; }
+  @font-face { font-family: 'Lato'; src: url('fonts/Lato-Bold.ttf'); font-weight: 700; font-style: normal; }
+
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    direction: rtl;
+    font-family: 'Lato', 'Vazirmatn', sans-serif;
+    font-size: 8.35pt;
+    line-height: 1.5;
+    color: #1c2228;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .page {
+    width: 210mm;
+    height: 297mm;
+    padding: 10.5mm 12mm 10mm 12mm;
+    position: relative;
+    overflow: hidden;
+    background: #ffffff;
+    page-break-after: always;
+  }
+  .page:last-child { page-break-after: auto; }
+  .page-inner { padding-bottom: 8mm; }
+
+  /* Masthead — academic navy / charcoal palette */
+  .masthead {
+    background: #1d2f44;
+    color: #ffffff;
+    border-radius: 2.4mm;
+    padding: 4mm 5.2mm 3.8mm 5.2mm;
+    margin-bottom: 3mm;
+    border-bottom: 1.1mm solid #b08a55;
+  }
+  .kicker {
+    font-size: 8.6pt;
+    color: #efd6a8;
+    margin-bottom: 1.3mm;
+    font-weight: 700;
+  }
+  h1 {
+    margin: 0 0 1.2mm 0;
+    font-size: 15.6pt;
+    line-height: 1.32;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .en-title {
+    font-family: 'Lato', sans-serif;
+    font-size: 8.2pt;
+    color: #cfdaea;
+    direction: ltr;
+    text-align: right;
+    margin-bottom: 1.7mm;
+  }
+  .meta {
+    font-size: 7.6pt;
+    color: #c3cfdf;
+    border-top: 0.3mm solid rgba(255,255,255,0.2);
+    padding-top: 1.5mm;
+    display: flex;
+    align-items: center;
+    gap: 1.6mm;
+    flex-wrap: nowrap;
+  }
+  .meta .dot { color: #d7b47a; padding: 0 0.6mm; }
+  .byline {
+    font-size: 8.4pt;
+    color: #dbe4ef;
+    margin-top: 1.6mm;
+    padding-top: 1.4mm;
+    border-top: 0.3mm solid rgba(255,255,255,0.2);
+    display: flex;
+    align-items: center;
+    gap: 1.6mm;
+  }
+  .byline strong { color: #ffffff; font-weight: 700; }
+  .byline .dot { color: #d7b47a; }
+
+  h2 {
+    font-size: 10.4pt;
+    line-height: 1.35;
+    color: #1d2f44;
+    margin: 3mm 0 1.2mm 0;
+    padding-right: 2.4mm;
+    border-right: 1.1mm solid #2f5279;
+    font-weight: 700;
+  }
+  h3 {
+    font-size: 9.1pt;
+    color: #1d2f44;
+    margin: 0 0 1.2mm 0;
+    font-weight: 700;
+  }
+  p { margin: 0 0 1.4mm 0; text-align: justify; }
+  ul { margin: 0 0 1.2mm 0; padding-right: 4.2mm; }
+  li { margin-bottom: 0.55mm; text-align: justify; }
+  li::marker { color: #2f5279; }
+  .en, .ltr { direction: ltr; unicode-bidi: isolate; }
+
+  /* Academic highlights */
+  mark {
+    color: #161b21;
+    padding: 0 0.45mm;
+    border-radius: 0.7mm;
+    font-weight: 700;
+  }
+  mark.hl-blue { background: #d9e9fb; }
+  mark.hl-yellow { background: #fcedb4; }
+  mark.hl-green { background: #d9f1dc; }
+
+  .lead {
+    background: #f3f6fa;
+    border: 0.25mm solid #d5dfea;
+    border-right: 1.3mm solid #2f5279;
+    border-radius: 2mm;
+    padding: 2.4mm 3.6mm 2.2mm 3.6mm;
+    margin-bottom: 1.8mm;
+  }
+  .lead p { margin: 0; }
+  .lead-label {
+    display: inline-block;
+    font-size: 7.8pt;
+    font-weight: 700;
+    color: #1d2f44;
+    background: #e3ebf4;
+    border: 0.2mm solid #cddbea;
+    border-radius: 1mm;
+    padding: 0.4mm 2.2mm;
+    margin-bottom: 1.2mm;
+  }
+
+  .grid { display: flex; gap: 2.4mm; margin: 0 0 2.2mm 0; }
+  .card {
+    flex: 1;
+    background: #fbfcfd;
+    border: 0.25mm solid #d7dee6;
+    border-radius: 2mm;
+    padding: 2.1mm 2.8mm 1.8mm 2.8mm;
+  }
+  .card p { margin: 0; font-size: 7.95pt; line-height: 1.48; }
+  .num {
+    display: inline-block;
+    width: 5.3mm;
+    height: 5.3mm;
+    line-height: 5.3mm;
+    border-radius: 50%;
+    background: #2f5279;
+    color: #ffffff;
+    text-align: center;
+    font-size: 7.6pt;
+    font-weight: 700;
+    margin-left: 1.4mm;
+  }
+  .card h3 { display: flex; align-items: center; margin-bottom: 1.1mm; }
+
+  .callout {
+    background: #f6f8fb;
+    border: 0.25mm solid #cfd9e5;
+    border-right: 1.2mm solid #2f5279;
+    border-radius: 2mm;
+    padding: 2.6mm 3.4mm 2mm 3.4mm;
+    margin: 2mm 0 1.8mm 0;
+    font-size: 8.6pt;
+  }
+  .callout strong { color: #1d2f44; }
+
+  /* Tables — simple academic styling */
+  table.metrics {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.6mm 0 1.8mm 0;
+    font-size: 8.2pt;
+    line-height: 1.4;
+    background: #ffffff;
+  }
+  table.metrics caption {
+    caption-side: top;
+    text-align: right;
+    font-size: 8pt;
+    color: #3b4654;
+    padding-bottom: 1.1mm;
+    font-weight: 700;
+  }
+  table.metrics th {
+    background: #22364e;
+    color: #ffffff;
+    padding: 1.5mm 1.8mm;
+    font-weight: 700;
+    text-align: center;
+    border: 0.2mm solid #1a2a3d;
+  }
+  table.metrics td {
+    padding: 1.35mm 1.8mm;
+    text-align: center;
+    border: 0.2mm solid #ccd5df;
+    background: #ffffff;
+  }
+  table.metrics tbody tr:nth-child(even) td { background: #f7f9fb; }
+  table.metrics td.metric {
+    text-align: right;
+    font-weight: 700;
+    color: #24384f;
+    background: #eef2f6;
+  }
+  table.metrics th.rdq-head { background: #31577f; }
+  table.metrics td.rdq {
+    background: #e8f1fb;
+    color: #183a5c;
+    font-weight: 700;
+  }
+  table.metrics tbody tr:nth-child(even) td.rdq { background: #e2edf9; }
+  .table-note { font-size: 7.6pt; color: #56616e; margin-top: -0.6mm; margin-bottom: 2mm; }
+  table.metrics.compact { margin: 0; font-size: 7.9pt; }
+  table.metrics.compact caption { font-size: 7.6pt; padding-bottom: 0.8mm; }
+  table.metrics.compact th { padding: 1.1mm 1.2mm; }
+  table.metrics.compact td { padding: 1.05mm 1.2mm; }
+  table.metrics.compact td.metric { text-align: center; }
+
+  .result-box {
+    flex: 1;
+    border-radius: 2mm;
+    padding: 2.8mm 3.2mm 2mm 3.2mm;
+    border: 0.25mm solid #d5dfe9;
+    background: #f7fafd;
+  }
+  .result-box h3 { margin-bottom: 1mm; }
+  .result-box p { margin: 0 0 1.1mm 0; font-size: 8.4pt; line-height: 1.55; }
+  .result-box p:last-child { margin-bottom: 0; }
+  .result-box .big {
+    font-size: 12pt;
+    font-weight: 700;
+    color: #1f4f86;
+    line-height: 1.2;
+  }
+  .result-box.warm { background: #fffbf2; border-color: #e9d7b5; }
+  .result-box.warm h3 { color: #75551c; }
+  .result-box.warm .big { color: #9a6b1f; }
+
+  .footer {
+    position: absolute;
+    bottom: 5.2mm;
+    right: 12mm;
+    left: 12mm;
+    border-top: 0.25mm solid #cdd5de;
+    padding-top: 1.5mm;
+    font-size: 7.2pt;
+    color: #5b6672;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .footer .page-num {
+    color: #1d2f44;
+    font-weight: 700;
+    font-size: 8pt;
+    background: #edf2f7;
+    border: 0.2mm solid #d2dce8;
+    border-radius: 1mm;
+    padding: 0.4mm 2.4mm;
+  }
+  .footer .ltr { font-size: 7.1pt; color: #6e7883; }
+  .tight li { margin-bottom: 0.8mm; }
+  .exp { font-size: 0.72em; vertical-align: super; line-height: 0; }
+
+  .page-eval { font-size: 8.7pt; line-height: 1.56; }
+  .page-eval h2 { font-size: 10.8pt; }
+  .page-eval .result-box p { font-size: 8.65pt; line-height: 1.58; }
+  .page-eval .table-note { font-size: 7.9pt; }
+  .page-eval .callout { font-size: 8.9pt; padding: 2.9mm 3.6mm 2.3mm 3.6mm; }
+
+  /* Diagrams page */
+  .page-diagrams { font-size: 8.4pt; line-height: 1.5; }
+  .page-diagrams h2 { margin-top: 0; margin-bottom: 1mm; }
+  .page-diagrams .intro { margin-bottom: 1.8mm; color: #3f4b58; }
+  .diagram-card {
+    border: 0.25mm solid #d7dee6;
+    border-radius: 2mm;
+    padding: 1.5mm 2.5mm 1.3mm 2.5mm;
+    margin-bottom: 1.8mm;
+    background: #ffffff;
+  }
+  .diagram-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6mm; }
+  .diagram-title { font-size: 8.4pt; font-weight: 700; color: #1d2f44; }
+  .diagram-tag {
+    font-size: 6.8pt;
+    font-weight: 700;
+    color: #1d2f44;
+    direction: ltr;
+    background: #e8f1fb;
+    border: 0.2mm solid #b9cde2;
+    border-radius: 1mm;
+    padding: 0.1mm 1.5mm;
+  }
+  .diagram-caption { font-size: 7.3pt; color: #43505d; line-height: 1.42; margin-top: 0.8mm; text-align: justify; }
+  .diagram-row { display: flex; gap: 2.2mm; margin-bottom: 1.8mm; }
+  .diagram-row .diagram-card { flex: 1; margin-bottom: 0; }
+  svg.diagram { width: 100%; height: auto; display: block; direction: ltr; }
+</style>
+</head>
+<body>
+
+<!-- ================= PAGE 1 ================= -->
+<section class="page">
+  <div class="page-inner">
+    <div class="masthead">
+      <div class="kicker">مقاله درس انتقال داده</div>
+      <h1>RDQ؛ درخواست تکرار خودکارِ گیرنده‌محور برای پروتکل‌های انتقال اینترنت</h1>
+      <div class="byline">
+        <span>نگارش: <strong>محمدرضا اورعی</strong></span>
+        <span class="dot">•</span>
+        <span>درس: انتقال داده</span>
+      </div>
+    </div>
+
+    <div class="lead">
+      <div class="lead-label">چکیده</div>
+      <p>این مقاله به یکی از مشکل‌های قدیمی پروتکل‌های انتقال فرستنده‌محور مانند TCP می‌پردازد: وقتی چند بسته در یک پنجره گم می‌شوند یا بسته بازفرست‌شده دوباره از بین می‌رود، فرستنده تصویر روشنی از وضعیت داده‌ها در گیرنده ندارد. نویسنده طرحی به نام <mark class="hl-blue">RDQ</mark> پیشنهاد می‌کند که در آن گیرنده با ارسال <mark class="hl-yellow">SNACK</mark> داده‌های موردنیاز را درخواست می‌کند، اتلاف را از روی <mark class="hl-green">ترتیب درخواست‌ها</mark> تشخیص می‌دهد و تصمیم‌های بازیابی را خودش می‌گیرد. RDQ روی UDP پیاده‌سازی و در شبیه‌ساز ns-3 با TCP و SACK مقایسه شده است. نتایج نشان می‌دهد این روش تاخیر بازیابی را کم می‌کند و در نرخ خطای بالا از ارسال مجدد کاذب جلوگیری می‌کند.</p>
+    </div>
+
+    <h2>۱. مساله و زمینه</h2>
+    <p>TCP و بیشتر پروتکل‌های انتقال امروزی بر معماری <strong>فرستنده‌محور</strong> تکیه دارند. در این معماری، فرستنده جریان داده، تشخیص اتلاف، کنترل ازدحام و کنترل جریان را مدیریت می‌کند و گیرنده تنها با ACK یا بسته‌های کنترل به او بازخورد می‌دهد. مشکل اینجاست که ACK تجمعی فقط آخرین بایت پیوسته دریافت‌شده را گزارش می‌کند و درباره بسته‌هایی که زودتر رسیده‌اند یا در بافر گیرنده مانده‌اند اطلاعاتی نمی‌دهد؛ بنابراین در اتلاف چندگانه یا اتلاف بسته بازفرست‌شده، فرستنده و گیرنده برداشت یکسانی از وضعیت بسته‌ها ندارند. <strong>SACK</strong> این ابهام را تا حدی کم می‌کند، اما فضای گزینه TCP محدود است (حداکثر چهار بلوک ۸بایتی در ۴۰ بایت) و در برابر پس‌گرفتن داده تاییدشده توسط گیرنده (<span class="en">receiver reneging</span>) نیز آسیب‌پذیر است. پیامد این وضعیت، تاخیر بازیابی، ارسال مجدد کاذب و پیچیدگی بیشتر در سمت فرستنده است.</p>
+    <p>این مساله برای شبکه‌های بی‌سیم پرخطا و دستگاه‌های کم‌توان اینترنت اشیا (<span class="en">IoT</span>) جدی‌تر می‌شود؛ جایی که هزینه انرژی و تاخیر هر ارسال مجدد اهمیت زیادی دارد. در سال‌های اخیر چند پروتکل گیرنده‌محور پیشنهاد شده‌اند، اما بیشتر آن‌ها قابلیت اطمینان را درون معماری بزرگ‌تری مانند کش توزیع‌شده یا سامانه‌های خاص یک برنامه حل می‌کنند. هدف این مقاله آن است که خودِ سازوکار ARQ را جدا کرده و به‌صورت رسمی و انتها‌به‌انتها طراحی کند، بدون آنکه به برنامه یا فناوری شبکه خاصی وابسته باشد.</p>
+
+    <h2>۲. ایده اصلی RDQ</h2>
+    <p>در RDQ جهت کنترل برعکس می‌شود: گیرنده به‌جای آنکه منتظر بماند فرستنده داده بفرستد، با SNACK شماره سگمنت‌های موردنیاز را درخواست می‌کند. SNACK در سمت فرستنده همان نقش NACK در ARQ تکرار انتخابی را دارد و فرستنده فقط داده‌های بافرشده را نگه می‌دارد و به درخواست‌ها پاسخ می‌دهد. تشخیص اتلاف نیز به ACK تجمعی وابسته نیست؛ گیرنده ترتیب ارسال درخواست‌ها را در صف <mark class="hl-yellow">EAQ</mark> نگه می‌دارد و از زودتر رسیدن پاسخ درخواست‌های بعدی، شکاف‌ها را تشخیص می‌دهد. RDQ روی UDP قرار گرفته تا مستقل از سرویس‌های دیگر سنجیده شود و در عین حال اصول انتها‌به‌انتهای انتقال مثل شماره سریال محدود، دست‌دهی سه‌طرفه و سرآیند ثابت را حفظ می‌کند.</p>
+    <p>مقاله در عمل سه کار انجام می‌دهد: ابتدا سازوکار ARQ گیرنده‌محور را از کارهای قبلی جدا و صورت‌بندی می‌کند؛ سپس وابستگی به ACK تجمعی را حذف کرده و تشخیص اتلاف و مدیریت اتلاف تکراری و <span class="en">reneging</span> را بر پایه ترتیب ارسال و همان الگوریتم‌های پایه TCP سامان می‌دهد؛ در پایان، طرح را روی UDP در ns-3 پیاده می‌کند و کارایی آن را در شرایط مختلف اتلاف می‌سنجد.</p>
+
+    <h2>۳. اجزای پروتکل</h2>
+    <div class="grid">
+      <div class="card">
+        <h3><span class="num">۱</span> پیام‌ها و سرآیند</h3>
+        <p>گیرنده برای هر قطعه یک SNACK می‌فرستد که شماره سریال آن را مشخص می‌کند و فرستنده بسته داده متناظر را برمی‌گرداند. RDQ به‌جای جریان بایتی TCP با سگمنت‌های ثابت کار می‌کند. سرآیند ۳۲بایتی شامل شماره سریال، مهر زمانی (<span class="en">Timestamp</span>) و فیلد کنترل است. یک ACK تجمعی اختیاری هم در SNACK قرار می‌گیرد تا فرستنده بفهمد کدام داده‌ها به برنامه تحویل شده و بافر خود را آزاد کند.</p>
+      </div>
+      <div class="card">
+        <h3><span class="num">۲</span> صف انتظار پاسخ‌ها (EAQ)</h3>
+        <p>پنجره درخواست‌های ارسال‌شده در EAQ نگه داشته می‌شود؛ در پیاده‌سازی مرجع اندازه این پنجره چهار درخواست است. سر لیست با <span class="en">RCV.UNA</span> و انتهای آن با <span class="en">RCV.END</span> مشخص می‌شود؛ <span class="en">RCV.NXT</span> شماره سریال بعدی برای درخواست است و <span class="en">RCV.ACK</span> آخرین بایت تحویل‌شده به برنامه را نشان می‌دهد. هر ورودی EAQ شامل شماره سریال، زمان ارسال، پرچم ارسال مجدد (<span class="en">SNACK.RTX</span>) و شمارنده بسته‌های خارج از ترتیب (<span class="en">SNACK.OOO</span>) است. بافر حلقه‌ای گیرنده تحویل به ترتیب به برنامه را تضمین می‌کند.</p>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3><span class="num">۳</span> تشخیص اتلاف از روی ترتیب</h3>
+        <p>اگر پاسخ درخواست دیرتری برسد، شمارنده <mark class="hl-blue">SNACK.OOO</mark> برای همه درخواست‌های جلوتر از آن در EAQ بیشتر می‌شود. با رسیدن شمارنده به سه در حالت <span class="en">OPEN</span>، پرچم <span class="en">RTX</span> روشن می‌شود و درخواست گم‌شده پیش از درخواست‌های جدید دوباره فرستاده می‌شود؛ هم‌زمان گیرنده به وضعیت <mark class="hl-green">RECOVERY</mark> می‌رود و آستانه را به یک کاهش می‌دهد. اولین بسته بازفرست‌شده نقطه بازیابی است و با رسیدن پاسخ آن، گیرنده به <span class="en">OPEN</span> برمی‌گردد. این ساختار حتی در برابر پس‌گرفتن داده از سوی فرستنده هم کار می‌کند، چون گیرنده می‌تواند شماره سریال را دوباره به EAQ برگرداند.</p>
+      </div>
+      <div class="card">
+        <h3><span class="num">۴</span> تایم‌اوت به‌عنوان پشتوانه</h3>
+        <p>اگر تشخیص ترتیبی جواب ندهد، مثلاً بسته آخر پنجره گم شده باشد، تایمر ارسال مجدد (<mark class="hl-yellow">RTO</mark>) وارد عمل می‌شود. برخلاف TCP، این تایمر به قدیمی‌ترین شماره سریال تاییدنشده وابسته نیست؛ به قدیمی‌ترین درخواست در ترتیب ارسال (<span class="en">RCV.UNA</span>) بسته می‌شود، زیرا SNACKها هم ممکن است در مسیر گم شوند. در حالت <span class="en">TIMEOUT</span> فقط سر صف گم‌شده فرض می‌شود و بقیه همچنان در انتظار می‌مانند؛ تنها اگر دو RTO پشت سر هم بدون دریافت داده‌ای رخ دهد، همه درخواست‌های معلق گم‌شده علامت می‌خورند. مقدار RTO نیز با میانگین متحرک وزنی نمایی (<span class="en">EWMA</span>) از زمان رفت‌وبرگشت میان ارسال SNACK و دریافت داده محاسبه می‌شود.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="page-num">صفحه ۱ از ۳</div>
+  </div>
+</section>
+
+<!-- ================= PAGE 2 · DIAGRAMS ================= -->
+<section class="page page-diagrams">
+  <div class="page-inner">
+    <h2 style="margin-top:0;">۴. عملکرد RDQ در نمودارها</h2>
+    <p class="intro">شش نمودار زیر سازوکار RDQ را از تبادل پیام تا تایمر RTO نشان می‌دهند.</p>
+
+    <!-- Diagram 1: Push vs Pull -->
+    <div class="diagram-card">
+      <div class="diagram-head">
+        <div class="diagram-title">الف) تبادل پیام: TCP فرستنده‌محور در برابر RDQ گیرنده‌محور</div>
+        <span class="diagram-tag">Push vs. Pull</span>
+      </div>
+      <svg class="diagram" viewBox="0 0 720 161" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="pp-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#31577f"/></marker>
+          <marker id="pp-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#6b7684"/></marker>
+          <marker id="pp-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#a8741e"/></marker>
+          <marker id="pp-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#2e6a4f"/></marker>
+        </defs>
+
+        <!-- TCP panel -->
+        <g>
+          <rect x="0.5" y="0.5" width="351" height="158" rx="7" fill="#f7fafc" stroke="#d5dfea"/>
+          <text x="12" y="18" font-size="11.2" font-weight="700" fill="#1d2f44">TCP — sender-driven (push)</text>
+          <rect x="18" y="25" width="76" height="18" rx="5" fill="#e8eef5" stroke="#b9c9da"/>
+          <text x="56" y="37.8" text-anchor="middle" font-size="9.6" font-weight="700" fill="#1d2f44">Sender</text>
+          <rect x="258" y="25" width="76" height="18" rx="5" fill="#e8eef5" stroke="#b9c9da"/>
+          <text x="296" y="37.8" text-anchor="middle" font-size="9.6" font-weight="700" fill="#1d2f44">Receiver</text>
+          <line x1="56" y1="43" x2="56" y2="152" stroke="#9aa8b8" stroke-dasharray="3 3"/>
+          <line x1="296" y1="43" x2="296" y2="152" stroke="#9aa8b8" stroke-dasharray="3 3"/>
+
+          <line x1="62" y1="60" x2="286" y2="60" stroke="#31577f" stroke-width="1.4" marker-end="url(#pp-blue)"/>
+          <text x="174" y="56.2" text-anchor="middle" font-size="9.2" fill="#1d2f44">Data(1)</text>
+
+          <line x1="62" y1="77" x2="152" y2="77" stroke="#31577f" stroke-width="1.4" marker-end="url(#pp-blue)"/>
+          <text x="106" y="73.2" text-anchor="middle" font-size="9.2" fill="#1d2f44">Data(2)</text>
+          <line x1="157" y1="70" x2="172" y2="84" stroke="#9b3c3c" stroke-width="1.9"/>
+          <line x1="157" y1="84" x2="172" y2="70" stroke="#9b3c3c" stroke-width="1.9"/>
+          <text x="179" y="80.3" font-size="8.8" font-weight="700" fill="#9b3c3c">lost</text>
+
+          <line x1="62" y1="94" x2="286" y2="94" stroke="#31577f" stroke-width="1.4" marker-end="url(#pp-blue)"/>
+          <text x="174" y="90.2" text-anchor="middle" font-size="9.2" fill="#1d2f44">Data(3)</text>
+
+          <line x1="62" y1="110" x2="286" y2="110" stroke="#31577f" stroke-width="1.4" marker-end="url(#pp-blue)"/>
+          <text x="174" y="106.2" text-anchor="middle" font-size="9.2" fill="#1d2f44">Data(4)</text>
+
+          <line x1="290" y1="125" x2="66" y2="125" stroke="#6b7684" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#pp-gray)"/>
+          <text x="178" y="121.2" text-anchor="middle" font-size="8.8" fill="#56616e">dup ACK(1) × 3</text>
+          <line x1="290" y1="135" x2="66" y2="135" stroke="#6b7684" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#pp-gray)"/>
+          <line x1="290" y1="145" x2="66" y2="145" stroke="#6b7684" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#pp-gray)"/>
+        </g>
+
+        <!-- RDQ panel -->
+        <g transform="translate(368,0)">
+          <rect x="0.5" y="0.5" width="351" height="158" rx="7" fill="#f7fafc" stroke="#d5dfea"/>
+          <text x="12" y="18" font-size="11.2" font-weight="700" fill="#1d2f44">RDQ — receiver-driven (pull)</text>
+          <rect x="18" y="25" width="76" height="18" rx="5" fill="#e8eef5" stroke="#b9c9da"/>
+          <text x="56" y="37.8" text-anchor="middle" font-size="9.6" font-weight="700" fill="#1d2f44">Sender</text>
+          <rect x="258" y="25" width="76" height="18" rx="5" fill="#e8eef5" stroke="#b9c9da"/>
+          <text x="296" y="37.8" text-anchor="middle" font-size="9.6" font-weight="700" fill="#1d2f44">Receiver</text>
+          <line x1="56" y1="43" x2="56" y2="152" stroke="#9aa8b8" stroke-dasharray="3 3"/>
+          <line x1="296" y1="43" x2="296" y2="152" stroke="#9aa8b8" stroke-dasharray="3 3"/>
+
+          <line x1="290" y1="58" x2="66" y2="58" stroke="#a8741e" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#pp-amber)"/>
+          <text x="178" y="54.2" text-anchor="middle" font-size="9" fill="#75551c">SNACK(1) … SNACK(4)</text>
+
+          <line x1="62" y1="71" x2="286" y2="71" stroke="#2e6a4f" stroke-width="1.4" marker-end="url(#pp-green)"/>
+          <text x="174" y="67.2" text-anchor="middle" font-size="9" fill="#1f4d38">Data(1)</text>
+
+          <line x1="290" y1="84" x2="66" y2="84" stroke="#a8741e" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#pp-amber)"/>
+          <text x="178" y="80.2" text-anchor="middle" font-size="9" fill="#75551c">SNACK(5)</text>
+
+          <line x1="62" y1="97" x2="286" y2="97" stroke="#2e6a4f" stroke-width="1.4" marker-end="url(#pp-green)"/>
+          <text x="174" y="93.2" text-anchor="middle" font-size="9" fill="#1f4d38">Data(3)</text>
+
+          <line x1="62" y1="110" x2="286" y2="110" stroke="#2e6a4f" stroke-width="1.4" marker-end="url(#pp-green)"/>
+          <text x="174" y="106.2" text-anchor="middle" font-size="9" fill="#1f4d38">Data(4)</text>
+
+          <line x1="62" y1="123" x2="286" y2="123" stroke="#2e6a4f" stroke-width="1.4" marker-end="url(#pp-green)"/>
+          <text x="174" y="119.2" text-anchor="middle" font-size="9" fill="#1f4d38">Data(5)</text>
+
+          <line x1="290" y1="137" x2="66" y2="137" stroke="#a8741e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#pp-amber)"/>
+          <text x="178" y="133.2" text-anchor="middle" font-size="9" font-weight="700" fill="#75551c">SNACK(2) resent</text>
+
+          <line x1="62" y1="150" x2="286" y2="150" stroke="#2e6a4f" stroke-width="1.4" marker-end="url(#pp-green)"/>
+          <text x="174" y="146.2" text-anchor="middle" font-size="9" fill="#1f4d38">Data(2)</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">در TCP فرستنده داده را می‌فرستد و از روی ACKهای تجمعی و تکراری باید حدس بزند چه چیزی گم شده است؛ در RDQ گیرنده با SNACK داده‌های موردنیاز را می‌خواهد و از زودرسیدن پاسخ بقیه درخواست‌ها، جای خالی را تشخیص می‌دهد.</div>
+    </div>
+
+    <!-- Diagram 2: EAQ loss recovery -->
+    <div class="diagram-card">
+      <div class="diagram-head">
+        <div class="diagram-title">ب) تشخیص اتلاف بر پایه ترتیب درخواست‌ها در EAQ</div>
+        <span class="diagram-tag">EAQ · Four steps</span>
+      </div>
+      <svg class="diagram" viewBox="0 0 720 142" xmlns="http://www.w3.org/2000/svg">
+        <!-- (a) -->
+        <g>
+          <rect x="0.5" y="0.5" width="170" height="141" rx="6" fill="#f7fafc" stroke="#d5dfea"/>
+          <text x="9" y="17" font-size="9.6" font-weight="700" fill="#1d2f44">(a) Initial SNACKs</text>
+          <text x="9" y="31" font-size="8.6" fill="#31577f">SNACK(0)…SNACK(3) sent</text>
+
+          <text x="9" y="47.2" font-size="8" fill="#56616e">SEQ</text>
+          <text x="9" y="64.2" font-size="8" fill="#56616e">OOO</text>
+          <text x="9" y="81.2" font-size="8" fill="#56616e">RTX</text>
+
+          <rect x="37" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="51.5" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="69.5" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">1</text>
+          <rect x="102" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="116.5" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">2</text>
+          <rect x="134.5" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="149" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">3</text>
+
+          <rect x="37" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="51.5" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="69.5" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="102" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="116.5" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="134.5" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="149" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+
+          <rect x="37" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="51.5" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="69.5" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="102" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="116.5" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="134.5" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="149" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+
+          <rect x="9" y="91" width="152.5" height="28" rx="4" fill="#e8f1fb" stroke="#b9cde2"/>
+          <text x="15" y="103.5" font-size="8.7" font-weight="700" fill="#1d2f44">Start RTO</text>
+          <text x="15" y="114.5" font-size="8" fill="#3f4b58">4 SNACKs queued in order</text>
+          <text x="9" y="133" font-size="8.1" fill="#56616e">OPEN · threshold = 3</text>
+        </g>
+
+        <!-- (b) -->
+        <g transform="translate(183,0)">
+          <rect x="0.5" y="0.5" width="170" height="141" rx="6" fill="#f7fafc" stroke="#d5dfea"/>
+          <text x="9" y="17" font-size="9.6" font-weight="700" fill="#1d2f44">(b) Out-of-order arrivals</text>
+          <text x="9" y="31" font-size="8.6" fill="#2e6a4f">Data(1), Data(2) arrive</text>
+
+          <text x="9" y="47.2" font-size="8" fill="#56616e">SEQ</text>
+          <text x="9" y="64.2" font-size="8" fill="#56616e">OOO</text>
+          <text x="9" y="81.2" font-size="8" fill="#56616e">RTX</text>
+
+          <rect x="37" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="51.5" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="69.5" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">3</text>
+          <rect x="102" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="116.5" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">4</text>
+          <rect x="134.5" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="149" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">5</text>
+
+          <rect x="37" y="54" width="29" height="14" rx="3" fill="#fdf1cf" stroke="#d4b46a"/><text x="51.5" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#75551c">2</text>
+          <rect x="69.5" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="102" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="116.5" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="134.5" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="149" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+
+          <rect x="37" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="51.5" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="69.5" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="102" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="116.5" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="134.5" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="149" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+
+          <rect x="9" y="91" width="152.5" height="28" rx="4" fill="#fdf1cf" stroke="#d4b46a"/>
+          <text x="15" y="103.5" font-size="8.7" font-weight="700" fill="#75551c">OOO[SNACK(0)] = 2</text>
+          <text x="15" y="114.5" font-size="8" fill="#5f4c22">later answers raise earlier OOO</text>
+          <text x="9" y="133" font-size="8.1" fill="#56616e">OPEN · threshold = 3</text>
+        </g>
+
+        <!-- (c) -->
+        <g transform="translate(366,0)">
+          <rect x="0.5" y="0.5" width="170" height="141" rx="6" fill="#f7fafc" stroke="#d5dfea"/>
+          <text x="9" y="17" font-size="9.6" font-weight="700" fill="#1d2f44">(c) Threshold reached</text>
+          <text x="9" y="31" font-size="8.6" fill="#2e6a4f">Data(3) arrives</text>
+
+          <text x="9" y="47.2" font-size="8" fill="#56616e">SEQ</text>
+          <text x="9" y="64.2" font-size="8" fill="#56616e">OOO</text>
+          <text x="9" y="81.2" font-size="8" fill="#56616e">RTX</text>
+
+          <rect x="37" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="51.5" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="69.5" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">4</text>
+          <rect x="102" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="116.5" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">5</text>
+          <rect x="134.5" y="37" width="29" height="14" rx="3" fill="#ffffff" stroke="#cfdae6" stroke-dasharray="2 2"/>
+
+          <rect x="37" y="54" width="29" height="14" rx="3" fill="#fbe4e4" stroke="#c97373"/><text x="51.5" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#8a3434">3</text>
+          <rect x="69.5" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="102" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="116.5" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="134.5" y="54" width="29" height="14" rx="3" fill="#ffffff" stroke="#cfdae6" stroke-dasharray="2 2"/>
+
+          <rect x="37" y="71" width="29" height="14" rx="3" fill="#dff3e4" stroke="#7fb193"/><text x="51.5" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#235a41">1</text>
+          <rect x="69.5" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="102" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="116.5" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="134.5" y="71" width="29" height="14" rx="3" fill="#ffffff" stroke="#cfdae6" stroke-dasharray="2 2"/>
+
+          <rect x="9" y="91" width="152.5" height="28" rx="4" fill="#fbe4e4" stroke="#d09a9a"/>
+          <text x="15" y="103.5" font-size="8.7" font-weight="700" fill="#8a3434">RTX = true for SNACK(0)</text>
+          <text x="15" y="114.5" font-size="8" fill="#6f3a3a">RECOVERY; threshold drops to 1</text>
+          <text x="9" y="133" font-size="8.1" fill="#56616e">RECOVERY · threshold = 1</text>
+        </g>
+
+        <!-- (d) -->
+        <g transform="translate(549,0)">
+          <rect x="0.5" y="0.5" width="170" height="141" rx="6" fill="#f7fafc" stroke="#d5dfea"/>
+          <text x="9" y="17" font-size="9.6" font-weight="700" fill="#1d2f44">(d) Retransmit &amp; reinsert</text>
+          <text x="9" y="31" font-size="8.6" fill="#75551c">SNACK(0) resent, SNACK(6) sent</text>
+
+          <text x="9" y="47.2" font-size="8" fill="#56616e">SEQ</text>
+          <text x="9" y="64.2" font-size="8" fill="#56616e">OOO</text>
+          <text x="9" y="81.2" font-size="8" fill="#56616e">RTX</text>
+
+          <rect x="37" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="51.5" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">4</text>
+          <rect x="69.5" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">5</text>
+          <rect x="102" y="37" width="29" height="14" rx="3" fill="#fdf1cf" stroke="#d4b46a"/><text x="116.5" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#75551c">0</text>
+          <rect x="134.5" y="37" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="149" y="47.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">6</text>
+
+          <rect x="37" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="51.5" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="69.5" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="102" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="116.5" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="134.5" y="54" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="149" y="64.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+
+          <rect x="37" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="51.5" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="69.5" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="84" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="102" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="116.5" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+          <rect x="134.5" y="71" width="29" height="14" rx="3" fill="#eef3f8" stroke="#cfdae6"/><text x="149" y="81.2" text-anchor="middle" font-size="9" font-weight="700" fill="#1d2f44">0</text>
+
+          <rect x="9" y="91" width="152.5" height="28" rx="4" fill="#dff3e4" stroke="#86b89b"/>
+          <text x="15" y="103.5" font-size="8.7" font-weight="700" fill="#235a41">SNACK(0) moved to EAQ tail</text>
+          <text x="15" y="114.5" font-size="8" fill="#2c4a3d">fresh TS; RTO restarts</text>
+          <text x="9" y="133" font-size="8.1" fill="#56616e">RECOVERY · threshold = 1</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">(الف) چهار SNACK در EAQ ثبت و تایمر RTO شروع می‌شود؛ (ب) با رسیدن داده‌های بعدی شمارنده OOO بالا می‌رود؛ (ج) با رسیدن OOO به ۳ پرچم RTX روشن و وضعیت RECOVERY می‌شود؛ (د) SNACK گم‌شده دوباره فرستاده و با مهر زمانی تازه به انتهای صف می‌رود.</div>
+    </div>
+
+    <!-- Row: NextSeq flow + state machine -->
+    <div class="diagram-row">
+      <div class="diagram-card">
+        <div class="diagram-head">
+          <div class="diagram-title">ج) رویه NextSeq: اولویت با ارسال مجدد</div>
+          <span class="diagram-tag">Flow</span>
+        </div>
+        <svg class="diagram" viewBox="0 0 340 194" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="nq-navy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#1d2f44"/></marker>
+            <marker id="nq-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#2e6a4f"/></marker>
+            <marker id="nq-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#2f5279"/></marker>
+          </defs>
+          <rect x="95" y="2" width="150" height="24" rx="12" fill="#1d2f44"/>
+          <text x="170" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">NextSeq()</text>
+          <line x1="170" y1="26" x2="170" y2="35" stroke="#1d2f44" stroke-width="1.3" marker-end="url(#nq-navy)"/>
+          <polygon points="170,38 292,60 170,82 48,60" fill="#fdf1cf" stroke="#b08a55" stroke-width="1.2"/>
+          <text x="170" y="57" text-anchor="middle" font-size="9.2" fill="#1d2f44">any EAQ entry</text>
+          <text x="170" y="69.5" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1d2f44">with RTX = true?</text>
+
+          <path d="M48 60 H84 V91" fill="none" stroke="#2e6a4f" stroke-width="1.3" marker-end="url(#nq-green)"/>
+          <text x="54" y="52" font-size="8.8" font-weight="700" fill="#2e6a4f">Yes</text>
+          <path d="M292 60 H256 V91" fill="none" stroke="#2f5279" stroke-width="1.3" marker-end="url(#nq-blue)"/>
+          <text x="286" y="52" text-anchor="end" font-size="8.8" font-weight="700" fill="#2f5279">No</text>
+
+          <rect x="4" y="94" width="158" height="82" rx="6" fill="#dff3e4" stroke="#2e6a4f"/>
+          <text x="83" y="109" text-anchor="middle" font-size="10" font-weight="700" fill="#1f4d38">Retransmit entry</text>
+          <text x="83" y="123" text-anchor="middle" font-size="8.7" fill="#1c2228">clear RTX, reset OOO = 0</text>
+          <text x="83" y="135" text-anchor="middle" font-size="8.7" fill="#1c2228">update timestamp</text>
+          <text x="83" y="147" text-anchor="middle" font-size="8.7" fill="#1c2228">move entry to EAQ tail</text>
+          <text x="83" y="160" text-anchor="middle" font-size="8.4" fill="#3f5f50">before any new request</text>
+
+          <rect x="178" y="94" width="158" height="82" rx="6" fill="#e8f1fb" stroke="#2f5279"/>
+          <text x="257" y="109" text-anchor="middle" font-size="10" font-weight="700" fill="#1d3a5c">New request</text>
+          <text x="257" y="123" text-anchor="middle" font-size="8.7" fill="#1c2228">take next = RCV.NXT</text>
+          <text x="257" y="135" text-anchor="middle" font-size="8.7" fill="#1c2228">append to EAQ tail</text>
+          <text x="257" y="147" text-anchor="middle" font-size="8.7" fill="#1c2228">advance RCV.NXT, RCV.END</text>
+          <text x="257" y="160" text-anchor="middle" font-size="8.4" fill="#3d5674">only if no RTX entry</text>
+
+          <text x="170" y="189" text-anchor="middle" font-size="8.5" fill="#56616e">Retransmissions always precede new requests</text>
+        </svg>
+        <div class="diagram-caption">اگر درخواستی در EAQ پرچم RTX داشته باشد دوباره فرستاده می‌شود؛ در غیر این صورت درخواست تازه از RCV.NXT برداشته می‌شود.</div>
+      </div>
+
+      <div class="diagram-card">
+        <div class="diagram-head">
+          <div class="diagram-title">د) ماشین حالت بازیابی گیرنده</div>
+          <span class="diagram-tag">States</span>
+        </div>
+        <svg class="diagram" viewBox="0 0 340 182" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="sm-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#b08a55"/></marker>
+            <marker id="sm-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#2e6a4f"/></marker>
+            <marker id="sm-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#9b3c3c"/></marker>
+          </defs>
+
+          <rect x="6" y="8" width="104" height="46" rx="7" fill="#dff3e4" stroke="#2e6a4f" stroke-width="1.2"/>
+          <text x="58" y="28" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1f4d38">OPEN</text>
+          <text x="58" y="43.5" text-anchor="middle" font-size="8.6" fill="#2c4a3d">threshold = 3</text>
+
+          <rect x="230" y="8" width="104" height="46" rx="7" fill="#fdf1cf" stroke="#b08a55" stroke-width="1.2"/>
+          <text x="282" y="28" text-anchor="middle" font-size="11.5" font-weight="700" fill="#75551c">RECOVERY</text>
+          <text x="282" y="43.5" text-anchor="middle" font-size="8.6" fill="#6a521f">threshold = 1</text>
+
+          <rect x="118" y="110" width="104" height="46" rx="7" fill="#fbe4e4" stroke="#9b3c3c" stroke-width="1.2"/>
+          <text x="170" y="130" text-anchor="middle" font-size="11.5" font-weight="700" fill="#8a3434">TIMEOUT</text>
+          <text x="170" y="145.5" text-anchor="middle" font-size="8.2" fill="#7a3b3b">timer-based recovery</text>
+
+          <line x1="112" y1="25" x2="226" y2="25" stroke="#b08a55" stroke-width="1.3" marker-end="url(#sm-amber)"/>
+          <text x="170" y="20" text-anchor="middle" font-size="8.6" fill="#75551c">OOO = 3, RTX = 1</text>
+
+          <line x1="228" y1="43" x2="114" y2="43" stroke="#2e6a4f" stroke-width="1.3" marker-end="url(#sm-green)"/>
+          <text x="170" y="61" text-anchor="middle" font-size="8.6" fill="#2e6a4f">recovery point</text>
+
+          <path d="M54 54 V84 H136 V107" fill="none" stroke="#9b3c3c" stroke-width="1.3" marker-end="url(#sm-red)"/>
+          <text x="59" y="71" font-size="8.6" fill="#8a3434">RTO expires</text>
+
+          <path d="M286 54 V84 H204 V107" fill="none" stroke="#9b3c3c" stroke-width="1.3" marker-end="url(#sm-red)"/>
+          <text x="281" y="71" text-anchor="end" font-size="8.6" fill="#8a3434">RTO expires</text>
+
+          <path d="M118 132 H34 V56" fill="none" stroke="#2e6a4f" stroke-width="1.3" marker-end="url(#sm-green)"/>
+          <text x="108" y="127" text-anchor="end" font-size="8.4" fill="#2e6a4f">data arrives</text>
+
+          <text x="170" y="174" text-anchor="middle" font-size="8.2" fill="#56616e">Two RTOs in a row mark all pending requests as lost</text>
+        </svg>
+        <div class="diagram-caption">در OPEN آستانه سه بسته خارج از ترتیب است؛ با تشخیص اتلاف گیرنده به RECOVERY با آستانه یک می‌رود و در نقطه بازیابی برمی‌گردد. با انقضای RTO هم وارد TIMEOUT می‌شود.</div>
+      </div>
+    </div>
+
+    <!-- Row: header layout + RTO timer -->
+    <div class="diagram-row">
+      <div class="diagram-card">
+        <div class="diagram-head">
+          <div class="diagram-title">ه) قالب سرآیند RDQ روی UDP</div>
+          <span class="diagram-tag">Header · 32 B</span>
+        </div>
+        <svg class="diagram" viewBox="0 0 300 140" xmlns="http://www.w3.org/2000/svg">
+          <text x="4" y="9" font-size="8" font-weight="700" fill="#56616e">UDP header (8 B)</text>
+          <rect x="4" y="12" width="292" height="15" fill="#f3f6fa" stroke="#b9c9da"/>
+          <line x1="77" y1="12" x2="77" y2="27" stroke="#b9c9da"/>
+          <line x1="150" y1="12" x2="150" y2="27" stroke="#b9c9da"/>
+          <line x1="223" y1="12" x2="223" y2="27" stroke="#b9c9da"/>
+          <text x="40.5" y="22.3" text-anchor="middle" font-size="8.2" fill="#3d4a59">Src Port</text>
+          <text x="113.5" y="22.3" text-anchor="middle" font-size="8.2" fill="#3d4a59">Dst Port</text>
+          <text x="186.5" y="22.3" text-anchor="middle" font-size="8.2" fill="#3d4a59">Length</text>
+          <text x="259.5" y="22.3" text-anchor="middle" font-size="8.2" fill="#3d4a59">Checksum</text>
+
+          <text x="4" y="41" font-size="8.2" font-weight="700" fill="#1d2f44">RDQ header (32 B in the prototype)</text>
+
+          <rect x="4" y="45" width="292" height="15" fill="#e8f1fb" stroke="#2f5279"/>
+          <text x="150" y="55.7" text-anchor="middle" font-size="8.9" font-weight="700" fill="#1d2f44">Sequence Number (32 bits)</text>
+
+          <rect x="4" y="61" width="292" height="15" fill="#e8f1fb" stroke="#2f5279"/>
+          <text x="150" y="71.7" text-anchor="middle" font-size="8.9" font-weight="700" fill="#1d2f44">Timestamp (32 bits)</text>
+
+          <rect x="4" y="77" width="73" height="15" fill="#fdf1cf" stroke="#b08a55"/>
+          <rect x="77" y="77" width="219" height="15" fill="#f3f6fa" stroke="#b9c9da"/>
+          <text x="40.5" y="87.7" text-anchor="middle" font-size="8.4" fill="#75551c">CTL (8)</text>
+          <text x="186.5" y="87.7" text-anchor="middle" font-size="8.4" fill="#3d4a59">Reserved (24)</text>
+
+          <rect x="4" y="93" width="292" height="16" fill="#fff9e8" stroke="#b08a55" stroke-dasharray="4 3"/>
+          <text x="150" y="104.7" text-anchor="middle" font-size="8.5" fill="#75551c">Cumulative Acknowledgment (32) *</text>
+
+          <rect x="4" y="110" width="292" height="16" fill="#ffffff" stroke="#9aa8b8" stroke-dasharray="4 3"/>
+          <text x="150" y="121.7" text-anchor="middle" font-size="8.1" fill="#6b7684">Option / future extension *</text>
+
+          <text x="4" y="136" font-size="7.6" fill="#6b7684">* optional field; prototype pads the header to 32 B</text>
+        </svg>
+        <div class="diagram-caption">سرآیند RDQ روی UDP سوار می‌شود: شماره سریال، مهر زمانی و کنترل؛ ACK تجمعی اختیاری هم آزادسازی بافر فرستنده را ممکن می‌کند.</div>
+      </div>
+
+      <div class="diagram-card">
+        <div class="diagram-head">
+          <div class="diagram-title">و) لنگر تایمر RTO در ترتیب ارسال</div>
+          <span class="diagram-tag">Timeout</span>
+        </div>
+        <svg class="diagram" viewBox="0 0 300 148" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="rt-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#a8741e"/></marker>
+            <marker id="rt-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#2e6a4f"/></marker>
+          </defs>
+          <rect x="6" y="4" width="64" height="17" rx="4" fill="#e8eef5" stroke="#b9c9da"/>
+          <text x="38" y="16" text-anchor="middle" font-size="8.8" font-weight="700" fill="#1d2f44">Sender</text>
+          <rect x="230" y="4" width="64" height="17" rx="4" fill="#e8eef5" stroke="#b9c9da"/>
+          <text x="262" y="16" text-anchor="middle" font-size="8.8" font-weight="700" fill="#1d2f44">Receiver</text>
+          <line x1="38" y1="21" x2="38" y2="140" stroke="#9aa8b8" stroke-dasharray="3 3"/>
+          <line x1="262" y1="21" x2="262" y2="140" stroke="#9aa8b8" stroke-dasharray="3 3"/>
+
+          <line x1="256" y1="36" x2="44" y2="36" stroke="#a8741e" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#rt-amber)"/>
+          <text x="150" y="32.5" text-anchor="middle" font-size="8.6" fill="#75551c">SNACK(0)</text>
+          <line x1="256" y1="49" x2="44" y2="49" stroke="#a8741e" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#rt-amber)"/>
+          <text x="150" y="45.5" text-anchor="middle" font-size="8.6" fill="#75551c">SNACK(1)</text>
+          <line x1="256" y1="62" x2="44" y2="62" stroke="#a8741e" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#rt-amber)"/>
+          <text x="150" y="58.5" text-anchor="middle" font-size="8.6" fill="#75551c">SNACK(2)</text>
+
+          <line x1="44" y1="77" x2="257" y2="77" stroke="#2e6a4f" stroke-width="1.4" marker-end="url(#rt-green)"/>
+          <text x="150" y="73.5" text-anchor="middle" font-size="8.6" fill="#1f4d38">Data(1)</text>
+          <line x1="44" y1="90" x2="257" y2="90" stroke="#2e6a4f" stroke-width="1.4" marker-end="url(#rt-green)"/>
+          <text x="150" y="86.5" text-anchor="middle" font-size="8.6" fill="#1f4d38">Data(2)</text>
+
+          <path d="M28 36 H22 V106 H28" fill="none" stroke="#9b3c3c" stroke-width="1.1"/>
+          <text x="11" y="66" text-anchor="middle" font-size="7.4" font-weight="700" fill="#8a3434">RTO</text>
+          <text x="11" y="75" text-anchor="middle" font-size="7.4" font-weight="700" fill="#8a3434">timer</text>
+
+          <line x1="28" y1="106" x2="114" y2="106" stroke="#9b3c3c" stroke-width="1.1" stroke-dasharray="2 3"/>
+          <line x1="186" y1="106" x2="282" y2="106" stroke="#9b3c3c" stroke-width="1.1" stroke-dasharray="2 3"/>
+          <text x="150" y="109.2" text-anchor="middle" font-size="8.6" font-weight="700" fill="#8a3434">RTO expires</text>
+
+          <line x1="256" y1="123" x2="44" y2="123" stroke="#a8741e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#rt-amber)"/>
+          <text x="150" y="119.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#75551c">SNACK(0) resent</text>
+
+          <line x1="44" y1="137" x2="257" y2="137" stroke="#2e6a4f" stroke-width="1.4" marker-end="url(#rt-green)"/>
+          <text x="150" y="133.5" text-anchor="middle" font-size="8.6" fill="#1f4d38">Data(0)</text>
+        </svg>
+        <div class="diagram-caption">تایمر RTO به قدیمی‌ترین درخواست در ترتیب ارسال بسته می‌شود، نه به کوچک‌ترین شماره سریال گم‌شده؛ پاسخ دیرترها فقط OOO را جلو می‌برد.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="page-num">صفحه ۲ از ۳</div>
+  </div>
+</section>
+
+<!-- ================= PAGE 3 · EVALUATION ================= -->
+<section class="page page-eval">
+  <div class="page-inner">
+    <h2 style="margin-top:0;">۵. روش ارزیابی و نتایج</h2>
+    <p>پیاده‌سازی RDQ در ns-3 روی UDP انجام شده و نتیجه آن با TCP (با رفتار NewReno و ACK تجمعی و جزیی) و SACK (TCP با گزینه SACK) سنجیده شده است. برای آنکه تفاوت نتایج فقط از سازوکار ARQ ناشی شود، پنجره ارسال ثابت گرفته شده، کنترل ازدحام کنار گذاشته شده و هر سه پروتکل از منطق آستانه‌ای مشابه (سه ACK تکراری یا سه بسته خارج از ترتیب) استفاده کرده‌اند. سرآیند RDQ هم ۳۲ بایت و هم‌اندازه TCP/SACK بدون گزینه انتخاب شده است.</p>
+
+    <table class="metrics">
+      <caption>جدول ۱. نتایج سناریوی اتلاف بسته بازفرست‌شده با پنجره ثابت چهار سگمنتی</caption>
+      <thead>
+        <tr>
+          <th style="width:36%; text-align:right;">معیار</th>
+          <th class="rdq-head">RDQ</th>
+          <th>SACK</th>
+          <th>TCP</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="metric">تاخیر بازیابی (میلی‌ثانیه)</td>
+          <td class="rdq">۶۴</td>
+          <td>۹۳۴</td>
+          <td>۹۳۴</td>
+        </tr>
+        <tr>
+          <td class="metric">ارسال مجدد کاذب (بایت)</td>
+          <td class="rdq">۰</td>
+          <td>۶٬۱۴۴</td>
+          <td>۸۸٬۰۶۴</td>
+        </tr>
+        <tr>
+          <td class="metric">کارایی (٪)</td>
+          <td class="rdq">۱۰۰</td>
+          <td>۹۵٫۲۴</td>
+          <td>۵۸٫۸۲</td>
+        </tr>
+        <tr>
+          <td class="metric">زمان تکمیل (ثانیه)</td>
+          <td class="rdq">۱٫۰۷۱</td>
+          <td>۱٫۲۷۰</td>
+          <td>۱٫۶۶۱</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="table-note">در حالت بدون اتلاف، زمان تکمیل برای هر سه پروتکل ۱٫۰۱۱ ثانیه بود. در سناریوی Fast Retransmit هم RDQ و SACK به ۱٫۰۶۹ و TCP به ۱٫۰۷۶ ثانیه رسیدند و کارایی هر سه ۱۰۰٪ بود.</div>
+
+    <div class="grid" style="align-items: stretch; margin-bottom: 2mm;">
+      <div style="flex: 1.55;">
+        <p style="margin:0;"><strong>نرخ خطای بالا:</strong> در آزمایش‌های نرخ خطای بیت (BER)، RDQ با افزایش خطا افت کمتری نشان داد (جدول ۲). کارایی آن در همه نرخ‌ها <mark class="hl-green">۱۰۰٪</mark> و تعداد RTO صفر بود؛ چون فقط سگمنت گم‌شده را دوباره می‌خواهد و وضعیت بافر و نرخ ارسال را خودش کنترل می‌کند. در مقابل، TCP بعد از RTO به شیوه Go-Back-N همه داده‌های تاییدنشده را از نو می‌فرستد و SACK در اتلاف بسته بازفرست‌شده و تاخیر بازخورد دچار ارسال مجدد کاذب می‌شود. در نرخ ‎۱۰<span class="exp">−۳</span>‎ به دلیل خراب‌شدن تقریباً قطعی هر سگمنت، هر سه پروتکل به صفر رسیدند.</p>
+      </div>
+      <div style="flex: 0.85;">
+        <table class="metrics compact">
+          <caption>جدول ۲. goodput میانگین (Mbps)</caption>
+          <thead>
+            <tr>
+              <th style="width:26%;">BER</th>
+              <th class="rdq-head">RDQ</th>
+              <th>SACK</th>
+              <th>TCP</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="metric">‎۱۰<span class="exp">−۶</span>‎</td>
+              <td class="rdq">۹٫۳۱</td>
+              <td>۹٫۱۸</td>
+              <td>۷٫۵۵</td>
+            </tr>
+            <tr>
+              <td class="metric">‎۱۰<span class="exp">−۵</span>‎</td>
+              <td class="rdq">۸٫۱۴</td>
+              <td>۳٫۵۹</td>
+              <td>۰٫۸۱</td>
+            </tr>
+            <tr>
+              <td class="metric">‎۱۰<span class="exp">−۴</span>‎</td>
+              <td class="rdq">۲٫۲۵</td>
+              <td>۰٫۰۲۳</td>
+              <td>۰٫۰۰۸</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="result-box">
+        <h3>بازیابی در tail loss</h3>
+        <p>در سناریوی فایل ثابت ۴۰۰۰ سگمنتی با پنجره‌ای برابر BDP، در BER برابر ‎۱۰<span class="exp">−۴</span>‎، RDQ به‌طور میانگین <mark class="hl-blue">۹۹٪ فایل</mark> را دریافت کرد، اما TCP و SACK حتی به ۱۰٪ هم نرسیدند. RDQ در رویدادهای RTO هم ارسال مجدد کاذب نداشت، چون تایمر را بر اساس ترتیب ارسال SNACKها و با تشخیص محافظه‌کارانه سر صف مدیریت می‌کند.</p>
+      </div>
+      <div class="result-box warm">
+        <h3>حساسیت به بازآرایی بسته‌ها</h3>
+        <p>در بازآرایی ملایم، آستانه تهاجمی ۱ به <mark class="hl-yellow">۷۲ ارسال مجدد کاذب</mark> منجر شد، ولی آستانه‌های ۳ و ۴ آن را حذف کردند. در بازآرایی شدید (چهار بسته خارج از ترتیب در هر ۱۰ سگمنت) هر سه آستانه ارسال مجدد کاذب داشتند (۱۵۵ تا ۱۶۰ سگمنت) و بهره‌وری به حدود ۹۰٪ ظرفیت گلوگاه رسید. نویسنده برای رفع این محدودیت، استفاده از DSACK یا بازیابی زمان‌محور مانند RACK را پیشنهاد می‌کند.</p>
+      </div>
+    </div>
+
+    <h2>۶. ملاحظات معماری</h2>
+    <p><strong>کنترل ازدحام:</strong> در RDQ تصمیم‌های ازدحام هم به گیرنده منتقل می‌شود و تعداد SNACKهای معلق نقش پنجره ازدحام را پیدا می‌کند. با این حال سازوکارهای TCP مثل <span class="en">window inflation</span> و <span class="en">partial ACK</span> که به پیشرفت <span class="en">byte-based</span> سمت فرستنده وابسته‌اند، در این طراحی کاربرد مستقیم ندارند. همچنین در نسخه فعلی، گم‌شدن SNACK با گم‌شدن داده یکسان در نظر گرفته می‌شود که می‌تواند تشخیص ازدحام را نادرست کند.</p>
+    <p><strong>امنیت:</strong> جعل آدرس در SNACK می‌تواند برای حمله تقویتی (<span class="en">amplification</span>) استفاده شود و ربایش اتصال از راه استنتاج شماره سریال نیز مشابه TCP ممکن است. در عوض، حمله‌هایی که به وضعیت فرستنده وابسته‌اند در RDQ اثر کمتری دارند، چون بخش عمده وضعیت جریان و ازدحام در گیرنده نگهداری می‌شود. رمزنگاری و فیلترگذاری شبکه می‌توانند بخشی از این خطرها را کاهش دهند.</p>
+    <p><strong>استقرار:</strong> پیاده‌سازی روی UDP این امکان را می‌دهد که RDQ مستقل از بازیابی ضمنی TCP ارزیابی شود و در فضای کاربر و بدون تغییر هسته سیستم‌عامل اجرا گردد. در مقابل، مثل هر پروتکل انتقال جدید روی UDP، احتمال تداخل و دستکاری بسته‌ها توسط میان‌افزارهای شبکه وجود دارد؛ همان دلیلی که در QUIC هم به انتخاب UDP منجر شده است.</p>
+
+    <h2>۷. جمع‌بندی</h2>
+    <p>نتایج مقاله نشان می‌دهد که انتقال کنترل بازیابی به گیرنده می‌تواند قابلیت اطمینان به ترتیب را با تاخیر کمتر و کارایی بالاتر فراهم کند. RDQ در نبود بازآرایی شبکه، ارسال مجدد کاذب را حذف می‌کند و در برابر اتلاف بسته بازفرست‌شده مقاوم‌تر از TCP و SACK است. با این حال، یافته‌ها به ارزیابی ARQ با پنجره ثابت محدود است و کنترل ازدحام، انصاف (<span class="en">fairness</span>) و اتلاف در مسیر بازگشت را در نظر نمی‌گیرد.</p>
+    <p><strong>محدودیت‌ها و کار آینده:</strong> حساسیت به بازآرایی شدید، یکسان انگاشتن گم‌شدن SNACK و داده، و ملاحظات امنیتی از محدودیت‌های فعلی طراحی‌اند. نویسنده پیشنهاد می‌کند در ادامه، RDQ با کنترل ازدحام و بازیابی زمان‌محور مانند RACK ترکیب شود، شرایط اتلاف نامتقارن بررسی گردد و مقایسه با پروتکل‌های مدرن مثل QUIC انجام شود.</p>
+
+    <div class="callout">
+      <strong>نکته کلیدی:</strong> RDQ نشان می‌دهد که با سپردن کنترل جریان و بازیابی به گیرنده، می‌توان ابهام سنتی TCP میان فرستنده و گیرنده را کاهش داد و پایه‌ای برای سرویس‌های گیرنده‌محور نسل بعد، به‌ویژه در حوزه‌هایی مانند اینترنت اشیا، ساخت.
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="page-num">صفحه ۳ از ۳</div>
+  </div>
+</section>
+
+</body>
+</html>
